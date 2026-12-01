@@ -1,51 +1,93 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-api";
 import { BRAND_NAME } from "@/lib/brand";
+import { LinkButton, Button } from "@/components/ui";
 
-// Exactly four menu items: logo · Donate · List item · Sign up (Sign out when authed).
 export default function Navbar() {
   const { user, signout } = useAuth();
+  const [open, setOpen] = useState(false);
+
   return (
     <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
-        <Link href="/" className="flex min-w-0 items-center" aria-label={`${BRAND_NAME} home`}>
-          <span className="truncate text-xl font-black tracking-tight sm:text-2xl">
-            {BRAND_NAME}
-            <span className="ml-2 hidden rounded-full bg-stone-200 px-2 py-0.5 text-xs font-semibold text-stone-600 lg:inline">
-              give · claim · thank
-            </span>
-          </span>
+      <div className="mx-auto flex max-w-screen-2xl items-center justify-between px-4 py-2.5 sm:px-8 sm:py-3">
+
+        {/* Logo */}
+        <Link href="/" aria-label={`${BRAND_NAME} home`}>
+          <span className="text-xl font-black tracking-tight sm:text-2xl">{BRAND_NAME}</span>
         </Link>
-        <nav className="flex shrink-0 items-center gap-1 text-[13px] font-medium sm:gap-2 sm:text-sm">
-          <Link href="/donate" className="whitespace-nowrap rounded-none px-2 py-1.5 hover:bg-stone-100 sm:px-3 sm:py-2">
-            Donate
-          </Link>
-          <Link
-            href="/list"
-            className="whitespace-nowrap rounded-none bg-stone-900 px-2 py-1.5 text-white hover:bg-stone-700 sm:px-3 sm:py-2"
-          >
-            List item
-          </Link>
-          {user ? (
-            <button
-              onClick={signout}
-              className="whitespace-nowrap rounded-none border border-stone-300 px-2 py-1.5 hover:bg-stone-100 sm:px-3 sm:py-2"
-              title={user.email}
-            >
-              Sign out
-            </button>
-          ) : (
-            <Link
-              href="/signup"
-              className="whitespace-nowrap rounded-none border border-stone-300 px-2 py-1.5 hover:bg-stone-100 sm:px-3 sm:py-2"
-            >
-              Sign up
-            </Link>
-          )}
+
+        {/* Desktop + tablet nav */}
+        <nav className="hidden md:flex items-center gap-1">
+          <LinkButton href="/donate" variant="ghost" size="sm">Donate</LinkButton>
+          <LinkButton href="/impact" variant="ghost" size="sm">Impact Wall</LinkButton>
         </nav>
+
+        <div className="hidden md:flex items-center gap-1.5">
+          <LinkButton href="/list" size="sm">List item</LinkButton>
+          {user ? (
+            <Button variant="ghost" size="sm" onClick={signout} title={user.email}>Sign out</Button>
+          ) : (
+            <LinkButton href="/signup" variant="ghost" size="sm">Sign up</LinkButton>
+          )}
+        </div>
+
+        {/* Mobile: Donate + hamburger */}
+        <div className="flex items-center gap-2 md:hidden">
+          <LinkButton href="/donate" variant="ghost" size="sm">Donate</LinkButton>
+          <button
+            onClick={() => setOpen((o) => !o)}
+            aria-label="Toggle menu"
+            className="flex h-9 w-9 flex-col items-center justify-center gap-1.5 rounded-lg hover:bg-stone-100"
+          >
+            <span className={`block h-0.5 w-5 bg-stone-900 transition-all duration-200 ${open ? "translate-y-2 rotate-45" : ""}`} />
+            <span className={`block h-0.5 w-5 bg-stone-900 transition-all duration-200 ${open ? "opacity-0" : ""}`} />
+            <span className={`block h-0.5 w-5 bg-stone-900 transition-all duration-200 ${open ? "-translate-y-2 -rotate-45" : ""}`} />
+          </button>
+        </div>
+
       </div>
+
+      {/* Mobile dropdown */}
+      {open && (
+        <div className="absolute left-0 right-0 top-full z-50 border-b border-stone-200 bg-white shadow-lg md:hidden">
+          <nav className="flex flex-col divide-y divide-stone-100 px-4 py-3">
+            <Link href="/list" onClick={() => setOpen(false)}
+              className="px-3 py-4 text-sm font-semibold text-stone-900 hover:bg-stone-50">
+              List an item — free
+            </Link>
+            <Link href="/impact" onClick={() => setOpen(false)}
+              className="px-3 py-4 text-sm font-medium text-stone-700 hover:bg-stone-50">
+              Impact Wall
+            </Link>
+            {user ? (
+              <>
+                <Link href="/dashboard" onClick={() => setOpen(false)}
+                  className="px-3 py-4 text-sm font-medium text-stone-700 hover:bg-stone-50">
+                  Dashboard
+                </Link>
+                <button onClick={() => { signout(); setOpen(false); }}
+                  className="px-3 py-4 text-left text-sm font-medium text-stone-500 hover:bg-stone-50">
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/signup" onClick={() => setOpen(false)}
+                  className="px-3 py-4 text-sm font-medium text-stone-700 hover:bg-stone-50">
+                  Sign up — free
+                </Link>
+                <Link href="/signin" onClick={() => setOpen(false)}
+                  className="px-3 py-4 text-sm font-medium text-stone-500 hover:bg-stone-50">
+                  Sign in
+                </Link>
+              </>
+            )}
+          </nav>
+        </div>
+      )}
     </header>
   );
 }

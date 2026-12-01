@@ -1,7 +1,9 @@
 "use client";
+
 import Link from "next/link";
 import { api } from "@/lib/api";
 import type { Claim, Listing } from "@/lib/types";
+import { Card, Button, Badge } from "@/components/ui";
 
 export function MyListings({ listings, claims, onPick }: {
   listings: Listing[];
@@ -9,35 +11,39 @@ export function MyListings({ listings, claims, onPick }: {
   onPick: () => void;
 }) {
   const pick = async (claimId: string) => {
-    try {
-      await api.claimAction(claimId, "choose");
-    } catch {
-      // ignore
-    }
+    try { await api.claimAction(claimId, "choose"); } catch { /* ignore */ }
     onPick();
   };
+
   return (
-    <div className="card space-y-3 p-4 sm:p-5">
+    <Card className="space-y-3 p-5">
       <h2 className="font-black">My listings ({listings.length})</h2>
+      {listings.length === 0 && <p className="text-sm text-stone-400">Nothing listed yet.</p>}
       {listings.map((l) => {
         const listingClaims = claims.filter((c) => c.listingId === l.id);
         return (
-          <div key={l.id} className="rounded border border-stone-200 p-3 text-sm">
-            <div className="break-words font-bold"><Link className="underline" href={`/items/${l.id}`}>{l.title}</Link></div>
-            <div className="text-stone-500">{l.status} · code {l.deliveryCode}</div>
+          <div key={l.id} className="rounded-lg border border-stone-200 p-3 text-sm space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Link className="font-bold underline break-words" href={`/items/${l.id}`}>{l.title}</Link>
+              <Badge variant={l.status === "available" ? "default" : "dark"}>{l.status}</Badge>
+            </div>
+            <div className="text-stone-500 text-xs">Delivery code: {l.deliveryCode}</div>
             {listingClaims.map((c) => (
-              <div key={c.id} className="mt-1 flex flex-wrap items-center justify-between gap-2 rounded bg-stone-50 px-2 py-1.5">
-                <span className="min-w-0 break-words">{c.recipientName} · {c.deliveryMethod} · {c.status}</span>
+              <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-stone-50 px-3 py-2">
+                <span className="min-w-0 break-words text-xs text-stone-700">
+                  {c.recipientName} · {c.deliveryMethod} · {c.status}
+                </span>
                 {!l.lockedClaimId && l.selectionMethod === "manual" && (
-                  <button onClick={() => pick(c.id)} className="rounded-none bg-stone-900 px-3 py-1.5 text-xs text-white">Pick</button>
+                  <Button size="sm" onClick={() => pick(c.id)}>Pick</Button>
                 )}
-                {l.lockedClaimId === c.id && <span className="text-xs font-bold text-stone-900">CHOSEN</span>}
+                {l.lockedClaimId === c.id && (
+                  <Badge variant="dark">Chosen</Badge>
+                )}
               </div>
             ))}
           </div>
         );
       })}
-      {listings.length === 0 && <p className="text-sm text-stone-500">Nothing listed yet.</p>}
-    </div>
+    </Card>
   );
 }

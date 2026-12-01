@@ -34,6 +34,9 @@ export interface Listing {
   location: string;
   originStory: string;
   photos: string[];
+  condition: Condition;
+  estimatedValue: number;
+  valueCurrency: CurrencyCode;
   selectionMethod: SelectionMethod;
   status: ListingStatus;
   lockedClaimId?: string;
@@ -65,6 +68,20 @@ export interface ThankStory {
   photo: string;
   createdAt: string;
 }
+
+export const CONDITIONS = ["Like New", "Good", "Fair", "Poor"] as const;
+export type Condition = typeof CONDITIONS[number];
+
+export const CURRENCIES = [
+  { code: "NGN", symbol: "₦" },
+  { code: "USD", symbol: "$" },
+  { code: "GBP", symbol: "£" },
+  { code: "EUR", symbol: "€" },
+  { code: "GHS", symbol: "₵" },
+  { code: "KES", symbol: "KSh" },
+  { code: "ZAR", symbol: "R" },
+] as const;
+export type CurrencyCode = typeof CURRENCIES[number]["code"];
 
 export const CATEGORIES = [
   "Furniture",

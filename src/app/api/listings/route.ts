@@ -17,6 +17,9 @@ const Schema = z
     location: z.string().min(2),
     originStory: z.string().min(4),
     photos: z.array(z.string()).default([]),
+    condition: z.enum(["Like New", "Good", "Fair", "Poor"]),
+    estimatedValue: z.number().positive(),
+    valueCurrency: z.enum(["NGN","USD","GBP","EUR","GHS","KES","ZAR"]),
     selectionMethod: z.enum(["fcfs", "manual"]),
   })
   .refine((d) => Boolean(d.donorId) || Boolean(d.donorPhone), {
