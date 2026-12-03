@@ -260,27 +260,37 @@ export default function ListPage() {
             }
           >
             <div className="flex gap-3">
-              {(["fcfs", "manual"] as SelectionMethod[]).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  onClick={() => setSelectionMethod(m)}
-                  className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors hover:bg-stone-50"
-                >
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
-                    selectionMethod === m ? "border-stone-900 bg-stone-900" : "border-stone-300"
-                  }`}>
-                    {selectionMethod === m && (
-                      <svg className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                      </svg>
-                    )}
-                  </span>
-                  <span className="font-semibold text-stone-800">
-                    {m === "fcfs" ? "First to Claim" : "I'll Pick Myself"}
-                  </span>
-                </button>
-              ))}
+              {(["fcfs", "manual"] as SelectionMethod[]).map((m) => {
+                const locked = m === "manual" && !user;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => { if (!locked) setSelectionMethod(m); }}
+                    className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors ${locked ? "cursor-not-allowed opacity-50" : "hover:bg-stone-50"}`}
+                  >
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
+                      selectionMethod === m ? "border-stone-900 bg-stone-900" : "border-stone-300"
+                    }`}>
+                      {selectionMethod === m && (
+                        <svg className="h-3 w-3 text-white" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                        </svg>
+                      )}
+                    </span>
+                    <div>
+                      <span className="font-semibold text-stone-800">
+                        {m === "fcfs" ? "First to Claim" : "I'll Pick Myself"}
+                      </span>
+                      {locked && (
+                        <p className="text-xs text-stone-400">
+                          <Link href="/signin" className="underline">Sign in</Link> to use this
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </Field>
         </Card>
