@@ -16,7 +16,7 @@ const Schema = z
     condition: z.enum(["Like New", "Good", "Fair", "Poor"]),
     location: z.string().min(2),
     originStory: z.string().optional(),
-    photos: z.array(z.string()).default([]),
+    photos: z.array(z.string()).min(1, { message: "At least one photo is required" }),
     estimatedValue: z.number().positive(),
     valueCurrency: z.enum(["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"]),
     selectionMethod: z.enum(["fcfs", "manual"]),

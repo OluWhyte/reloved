@@ -13,7 +13,7 @@ import { STORY_LABEL } from "@/lib/brand";
 import { Card, Button, LinkButton, Input, Textarea, Select, Alert, PageHeader } from "@/components/ui";
 
 type Errors = Partial<Record<
-  "name" | "phone" | "title" | "category" | "location" | "condition" | "estimatedValue" | "photoUrl" | "general",
+  "name" | "phone" | "title" | "category" | "location" | "condition" | "estimatedValue" | "photos" | "general",
   string
 >>;
 
@@ -89,7 +89,8 @@ export default function ListPage() {
   const [estimatedValue, setEstimatedValue] = useState("");
   const [valueCurrency, setValueCurrency] = useState<CurrencyCode>("NGN");
   const [selectionMethod, setSelectionMethod] = useState<SelectionMethod>("fcfs");
-  const [photoUrl, setPhotoUrl] = useState("");
+  const [photoFiles, setPhotoFiles] = useState<File[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [guestItem, setGuestItem] = useState<Listing | null>(null);
@@ -111,13 +112,25 @@ export default function ListPage() {
     if (!location.trim()) errs.location = "Enter a pickup location.";
     if (!condition) errs.condition = "Select the item condition.";
     if (!estimatedValue || Number(estimatedValue) <= 0) errs.estimatedValue = "Enter an estimated value.";
-    if (!photoUrl.trim()) errs.photoUrl = "Add a photo URL.";
+    if (photoFiles.length === 0) errs.photos = "Add at least one photo.";
 
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
     setErrors({});
     setBusy(true);
 
     try {
+      // Upload photos first
+      const form = new FormData();
+      photoFiles.forEach((f) => form.append("files", f));
+      const uploadRes = await fetch("/api/listings/upload", {
+        method: "POST",
+        credentials: "include",
+        body: form,
+      });
+      const uploadData = await uploadRes.json();
+      if (!uploadRes.ok) throw new Error(uploadData.error ?? "Photo upload failed");
+      const photoUrls: string[] = uploadData.urls;
+
       const fullName = `${name.trim()} ${lastName.trim()}`.trim();
       const { item } = await api.createListing({
         donorName: user?.name ?? fullName,
@@ -128,7 +141,7 @@ export default function ListPage() {
         category,
         location: location.trim(),
         originStory: originStory.trim(),
-        photos: photoUrl.trim() ? [photoUrl.trim()] : [],
+        photos: photoUrls,
         condition: condition as typeof CONDITIONS[number],
         estimatedValue: Number(estimatedValue),
         valueCurrency,
@@ -239,8 +252,73 @@ export default function ListPage() {
             </div>
           </Field>
 
-          <Field label="Photo" required error={errors.photoUrl}>
-            <Input placeholder="Paste image URL" value={photoUrl} onChange={(e) => setPhotoUrl(e.target.value)} />
+          <Field label="Photos" required error={errors.photos}>
+            <div className="space-y-3">
+              {/* Preview strip */}
+              {photoPreviews.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {photoPreviews.map((src, i) => (
+                    <div key={i} className="relative h-20 w-20 overflow-hidden rounded-lg border border-stone-200">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={src} alt="" className="h-full w-full object-cover" />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPhotoFiles((prev) => prev.filter((_, j) => j !== i));
+                          setPhotoPreviews((prev) => prev.filter((_, j) => j !== i));
+                        }}
+                        className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-stone-900/80 text-white text-xs hover:bg-black"
+                        aria-label="Remove photo"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Upload button */}
+              {photoFiles.length < 5 && (
+                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-stone-300 px-4 py-3 text-sm text-stone-500 hover:border-stone-500 hover:text-stone-700 transition-colors">
+                  <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                  </svg>
+                  <span>
+                    {photoFiles.length === 0
+                      ? "Add photos (1–5, max 3 MB each)"
+                      : `Add more (${photoFiles.length}/5)`}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
+                    multiple
+                    className="sr-only"
+                    onChange={(e) => {
+                      const incoming = Array.from(e.target.files ?? []);
+                      const errs: Errors = { ...errors };
+                      const valid: File[] = [];
+
+                      for (const file of incoming) {
+                        if (file.size > 3 * 1024 * 1024) {
+                          errs.photos = `${file.name} exceeds 3 MB`;
+                          continue;
+                        }
+                        valid.push(file);
+                      }
+
+                      const combined = [...photoFiles, ...valid].slice(0, 5);
+                      setPhotoFiles(combined);
+                      setPhotoPreviews(combined.map((f) => URL.createObjectURL(f)));
+                      if (valid.length > 0) delete errs.photos;
+                      setErrors(errs);
+                      // Reset input so same file can be re-added after removal
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              )}
+              <p className="text-xs text-stone-400">JPEG, PNG, WebP or GIF · max 3 MB each · up to 5 photos</p>
+            </div>
           </Field>
         </Card>
 
