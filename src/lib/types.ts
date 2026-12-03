@@ -51,10 +51,10 @@ export interface Claim {
   recipientId: string;
   recipientName: string;
   deliveryMethod: DeliveryMethod;
-  fee: number;
-  distanceKm: number;
   status: ClaimStatus;
   isChosen: boolean;
+  arrangedDate: string | null;
+  adminNotes: string;
   createdAt: string;
 }
 

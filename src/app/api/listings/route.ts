@@ -1,56 +1,130 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { db } from "@/server/db";
-import { makeDeliveryCode, uid } from "@/lib/delivery";
+import { createAnonClient } from "@/lib/supabase/server";
+import { requireAuth } from "@/lib/auth";
+import { makeDeliveryCode } from "@/lib/delivery";
 import { CATEGORIES } from "@/lib/types";
 
-// A listing needs EITHER a registered donor (donorId) OR guest contact details (donorPhone).
 const Schema = z
   .object({
-    donorId: z.string().min(1).optional(),
     donorName: z.string().min(1),
     donorPhone: z.string().min(7).optional(),
     donorEmail: z.string().email().optional(),
     title: z.string().min(4),
-    description: z.string().min(10),
+    description: z.string().optional(),
     category: z.enum(CATEGORIES as unknown as [string, ...string[]]),
-    location: z.string().min(2),
-    originStory: z.string().min(4),
-    photos: z.array(z.string()).default([]),
     condition: z.enum(["Like New", "Good", "Fair", "Poor"]),
+    location: z.string().min(2),
+    originStory: z.string().optional(),
+    photos: z.array(z.string()).default([]),
     estimatedValue: z.number().positive(),
-    valueCurrency: z.enum(["NGN","USD","GBP","EUR","GHS","KES","ZAR"]),
+    valueCurrency: z.enum(["NGN", "USD", "GBP", "EUR", "GHS", "KES", "ZAR"]),
     selectionMethod: z.enum(["fcfs", "manual"]),
-  })
-  .refine((d) => Boolean(d.donorId) || Boolean(d.donorPhone), {
-    message: "Provide your contact phone to list without an account",
   });
 
 export async function GET(req: Request) {
-  const store = db();
+  // Public endpoint — available listings readable by anyone.
+  // Authenticated donors can pass ?mine=true to see all their own listings.
   const url = new URL(req.url);
-  const q = (url.searchParams.get("q") ?? "").toLowerCase();
+  const mine = url.searchParams.get("mine") === "true";
+
+  if (mine) {
+    const auth = await requireAuth();
+    if (!auth.ok) return auth.response;
+    const { user, supabase } = auth;
+
+    const { data, error } = await supabase
+      .from("listings")
+      .select("*")
+      .eq("donor_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ items: (data ?? []).map(mapListing) });
+  }
+
+  // Public read — available listings only.
+  const supabase = createAnonClient();
+  const q = url.searchParams.get("q")?.toLowerCase() ?? "";
   const cat = url.searchParams.get("category") ?? "All";
-  const items = store.listings.filter((l) => {
-    const okCat = cat === "All" || l.category === cat;
-    const okQ = !q || `${l.title} ${l.description} ${l.location}`.toLowerCase().includes(q);
-    return okCat && okQ;
-  });
-  return NextResponse.json({ items });
+
+  let query = supabase
+    .from("listings")
+    .select("*")
+    .eq("status", "available")
+    .order("created_at", { ascending: false });
+
+  if (cat !== "All") query = query.eq("category", cat);
+  if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%,location.ilike.%${q}%`);
+
+  const { data, error } = await query;
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  return NextResponse.json({ items: (data ?? []).map(mapListing) });
 }
 
 export async function POST(req: Request) {
+  // Must be signed in to list an item.
+  const auth = await requireAuth();
+  if (!auth.ok) return auth.response;
+  const { user, supabase } = auth;
+
   const body = await req.json().catch(() => null);
   const parsed = Schema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Invalid listing payload" }, { status: 400 });
-  const store = db();
-  const item = {
-    ...parsed.data,
-    id: uid("listing"),
-    status: "available" as const,
-    deliveryCode: makeDeliveryCode(),
-    createdAt: new Date().toISOString(),
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid listing payload" }, { status: 400 });
+  }
+
+  const d = parsed.data;
+
+  const { data, error } = await supabase
+    .from("listings")
+    .insert({
+      donor_id: user.id,
+      donor_name: d.donorName,
+      donor_phone: d.donorPhone ?? null,
+      donor_email: d.donorEmail ?? null,
+      title: d.title,
+      description: d.description ?? null,
+      category: d.category,
+      condition: d.condition,
+      location: d.location,
+      origin_story: d.originStory ?? null,
+      photos: d.photos,
+      estimated_value: d.estimatedValue,
+      value_currency: d.valueCurrency,
+      selection_method: d.selectionMethod,
+      status: "available",
+      delivery_code: makeDeliveryCode(),
+    })
+    .select()
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ item: mapListing(data) }, { status: 201 });
+}
+
+function mapListing(r: Record<string, unknown>) {
+  return {
+    id: r.id,
+    donorId: r.donor_id,
+    donorName: r.donor_name,
+    donorPhone: r.donor_phone,
+    donorEmail: r.donor_email,
+    title: r.title,
+    description: r.description ?? "",
+    category: r.category,
+    condition: r.condition,
+    location: r.location,
+    originStory: r.origin_story ?? "",
+    photos: r.photos ?? [],
+    estimatedValue: r.estimated_value,
+    valueCurrency: r.value_currency,
+    selectionMethod: r.selection_method,
+    status: r.status,
+    lockedClaimId: r.locked_claim_id,
+    lockedByName: r.locked_by_name,
+    deliveryCode: r.delivery_code,
+    createdAt: r.created_at,
   };
-  store.listings.unshift(item);
-  return NextResponse.json({ item }, { status: 201 });
 }

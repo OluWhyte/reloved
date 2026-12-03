@@ -1,11 +1,3 @@
-export function distanceToFee(km: number): number {
-  if (km <= 3) return 1200;
-  if (km <= 7) return 2000;
-  if (km <= 15) return 3200;
-  if (km <= 30) return 5000;
-  return 5000 + Math.round((km - 30) * 150);
-}
-
 export function formatNaira(n: number): string {
   return "₦" + n.toLocaleString("en-NG");
 }

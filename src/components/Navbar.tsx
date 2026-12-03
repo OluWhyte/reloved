@@ -21,22 +21,30 @@ export default function Navbar() {
 
         {/* Desktop + tablet nav */}
         <nav className="hidden md:flex items-center gap-1">
-          <LinkButton href="/donate" variant="ghost" size="sm">Donate</LinkButton>
+          <LinkButton href="/browse" variant="ghost" size="sm">Browse items</LinkButton>
+          <LinkButton href="/how-it-works" variant="ghost" size="sm">How it works</LinkButton>
+          <LinkButton href="/donate" variant="ghost" size="sm">Support us</LinkButton>
           <LinkButton href="/impact" variant="ghost" size="sm">Impact Wall</LinkButton>
         </nav>
 
         <div className="hidden md:flex items-center gap-1.5">
           <LinkButton href="/list" size="sm">List item</LinkButton>
           {user ? (
-            <Button variant="ghost" size="sm" onClick={signout} title={user.email}>Sign out</Button>
+            <>
+              <LinkButton href="/dashboard" variant="ghost" size="sm">Dashboard</LinkButton>
+              <Button variant="ghost" size="sm" onClick={signout}>Sign out</Button>
+            </>
           ) : (
-            <LinkButton href="/signup" variant="ghost" size="sm">Sign up</LinkButton>
+            <>
+              <LinkButton href="/signin" variant="ghost" size="sm">Sign in</LinkButton>
+              <LinkButton href="/signup" size="sm">Sign up</LinkButton>
+            </>
           )}
         </div>
 
         {/* Mobile: Donate + hamburger */}
         <div className="flex items-center gap-2 md:hidden">
-          <LinkButton href="/donate" variant="ghost" size="sm">Donate</LinkButton>
+          <LinkButton href="/donate" variant="ghost" size="sm">Support us</LinkButton>
           <button
             onClick={() => setOpen((o) => !o)}
             aria-label="Toggle menu"
@@ -54,6 +62,10 @@ export default function Navbar() {
       {open && (
         <div className="absolute left-0 right-0 top-full z-50 border-b border-stone-200 bg-white shadow-lg md:hidden">
           <nav className="flex flex-col divide-y divide-stone-100 px-4 py-3">
+            <Link href="/browse" onClick={() => setOpen(false)}
+              className="px-3 py-4 text-sm font-semibold text-stone-900 hover:bg-stone-50">
+              Browse items
+            </Link>
             <Link href="/list" onClick={() => setOpen(false)}
               className="px-3 py-4 text-sm font-semibold text-stone-900 hover:bg-stone-50">
               List an item — free
@@ -61,6 +73,10 @@ export default function Navbar() {
             <Link href="/impact" onClick={() => setOpen(false)}
               className="px-3 py-4 text-sm font-medium text-stone-700 hover:bg-stone-50">
               Impact Wall
+            </Link>
+            <Link href="/how-it-works" onClick={() => setOpen(false)}
+              className="px-3 py-4 text-sm font-medium text-stone-700 hover:bg-stone-50">
+              How it works
             </Link>
             {user ? (
               <>

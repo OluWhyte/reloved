@@ -1,24 +1,17 @@
 // Typed client for the Reloved REST API (/api/*).
-// Auth uses a Bearer token stored in localStorage (demo mode).
+//
+// Auth is cookie-based (HttpOnly session cookie set by the server).
+// The browser attaches it to every same-origin request automatically —
+// no token handling in JavaScript at all.
 import type { Claim, Listing, ThankStory } from "./types";
-
-const TOKEN_KEY = "reloved.token";
-
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(TOKEN_KEY);
-}
-export function setToken(t: string | null) {
-  if (typeof window === "undefined") return;
-  if (t) localStorage.setItem(TOKEN_KEY, t);
-  else localStorage.removeItem(TOKEN_KEY);
-}
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  const tok = getToken();
-  if (tok) headers.Authorization = `Bearer ${tok}`;
-  const res = await fetch(path, { ...init, headers: { ...headers, ...(init?.headers as object) } });
+  const res = await fetch(path, {
+    ...init,
+    credentials: "include",
+    headers: { ...headers, ...(init?.headers as object) },
+  });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error ?? `Request failed: ${path}`);
   return data as T;
@@ -33,13 +26,23 @@ export interface PublicUser {
   createdAt: string;
 }
 
+/** Returns the first word of a name, trimmed. Falls back to the full name. */
+export function firstName(name: string): string {
+  return name.trim().split(/\s+/)[0] || name;
+}
+
 export const api = {
   health: () => req<{ ok: boolean }>("/api/health"),
   signup: (p: { name: string; email: string; password: string; phone?: string }) =>
-    req<{ user: PublicUser; token: string }>("/api/auth/signup", { method: "POST", body: JSON.stringify(p) }),
+    req<{ user: PublicUser; needsVerification: boolean }>("/api/auth/signup", { method: "POST", body: JSON.stringify(p) }),
   signin: (p: { email: string; password: string }) =>
-    req<{ user: PublicUser; token: string }>("/api/auth/signin", { method: "POST", body: JSON.stringify(p) }),
+    req<{ user: PublicUser }>("/api/auth/signin", { method: "POST", body: JSON.stringify(p) }),
+  signout: () => req<{ ok: boolean }>("/api/auth/signout", { method: "POST" }),
   me: () => req<{ user: PublicUser }>("/api/auth/me"),
+  verifyOtp: (p: { email: string; token: string }) =>
+    req<{ user: PublicUser }>("/api/auth/verify-otp", { method: "POST", body: JSON.stringify(p) }),
+  resendOtp: (p: { email: string }) =>
+    req<{ ok: boolean }>("/api/auth/resend", { method: "POST", body: JSON.stringify(p) }),
   listings: (q?: string, category?: string) => {
     const sp = new URLSearchParams();
     if (q) sp.set("q", q);
@@ -47,14 +50,10 @@ export const api = {
     const s = sp.toString();
     return req<{ items: Listing[] }>(`/api/listings${s ? `?${s}` : ""}`);
   },
-  createListing: (p: Omit<Listing, "id" | "status" | "deliveryCode" | "createdAt">) =>
+  myListings: () => req<{ items: Listing[] }>("/api/listings?mine=true"),
+  createListing: (p: Omit<Listing, "id" | "donorId" | "status" | "deliveryCode" | "createdAt" | "lockedClaimId" | "lockedByName">) =>
     req<{ item: Listing }>("/api/listings", { method: "POST", body: JSON.stringify(p) }),
   listing: (id: string) => req<{ item: Listing }>(`/api/listings/${id}`),
-  quote: (distanceKm: number) =>
-    req<{ distanceKm: number; fee: number; formatted: string }>("/api/delivery/quote", {
-      method: "POST",
-      body: JSON.stringify({ distanceKm }),
-    }),
   claims: (params?: { listingId?: string; recipientId?: string; status?: string }) => {
     const sp = new URLSearchParams();
     if (params?.listingId) sp.set("listingId", params.listingId);
@@ -63,9 +62,11 @@ export const api = {
     const s = sp.toString();
     return req<{ claims: Claim[] }>(`/api/claims${s ? `?${s}` : ""}`);
   },
-  createClaim: (p: { listingId: string; recipientId: string; recipientName: string; deliveryMethod: "pickup" | "courier"; distanceKm: number }) =>
+  listingClaims: (listingId: string) =>
+    req<{ claims: Claim[] }>(`/api/claims?listingId=${listingId}`),
+  createClaim: (p: { listingId: string; recipientId: string; recipientName: string; deliveryMethod: "pickup" | "courier" }) =>
     req<{ claim: Claim; listing: Listing }>("/api/claims", { method: "POST", body: JSON.stringify(p) }),
-  claimAction: (id: string, action: "choose" | "pay" | "confirm_pickup" | "dispatch" | "confirm_receipt") =>
+  claimAction: (id: string, action: "choose" | "confirm_pickup" | "confirm_receipt") =>
     req<{ claim: Claim; listing: Listing }>(`/api/claims/${id}`, { method: "PATCH", body: JSON.stringify({ action }) }),
   stories: () => req<{ stories: ThankStory[] }>("/api/stories"),
   adminQueue: () =>
@@ -77,6 +78,6 @@ export const api = {
         donorPhone: string;
       }[];
     }>("/api/admin/queue"),
-  createStory: (p: { listingTitle: string; recipientName: string; note: string; listingId?: string; donorName?: string }) =>
+  createStory: (p: { claimId: string; note: string; photo?: string }) =>
     req<{ story: ThankStory }>("/api/stories", { method: "POST", body: JSON.stringify(p) }),
 };

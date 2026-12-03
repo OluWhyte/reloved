@@ -1,14 +1,22 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, getToken, setToken, type PublicUser } from "@/lib/api";
+import { api, type PublicUser } from "@/lib/api";
 
-interface AuthCtx {
+/**
+ * Auth context — cookie-based.
+ *
+ * The session lives in an HttpOnly cookie. The client never sees a
+ * token; it just asks /api/auth/me "who am I" on load. Sign-out asks
+ * the server to clear the cookie. Everything else is automatic.
+ */
+
+export interface AuthCtx {
   user: PublicUser | null;
   ready: boolean;
-  signup: (name: string, email: string, password: string, phone?: string) => Promise<string | null>;
+  signup: (name: string, email: string, password: string, phone?: string) => Promise<{ error: string | null; needsVerification: boolean }>;
   signin: (email: string, password: string) => Promise<string | null>;
-  signout: () => void;
+  signout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -19,16 +27,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!getToken()) {
-      setUser(null);
-      return;
-    }
     try {
       const { user } = await api.me();
       setUser(user);
     } catch {
       setUser(null);
-      setToken(null);
     }
   }, []);
 
@@ -42,19 +45,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signup: AuthCtx["signup"] = async (name, email, password, phone) => {
     try {
-      const { user, token } = await api.signup({ name, email, password, phone });
-      setToken(token);
-      setUser(user);
-      return null;
+      const { user, needsVerification } = await api.signup({ name, email, password, phone });
+      if (!needsVerification) setUser(user);
+      return { error: null, needsVerification };
     } catch (e) {
-      return e instanceof Error ? e.message : "Signup failed";
+      return { error: e instanceof Error ? e.message : "Signup failed", needsVerification: false };
     }
   };
 
   const signin: AuthCtx["signin"] = async (email, password) => {
     try {
-      const { user, token } = await api.signin({ email, password });
-      setToken(token);
+      const { user } = await api.signin({ email, password });
       setUser(user);
       return null;
     } catch (e) {
@@ -62,10 +63,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const signout = () => {
-    setToken(null);
+  const signout = useCallback(async () => {
+    try { await api.signout(); } catch { /* cookie is cleared best-effort */ }
     setUser(null);
-  };
+  }, []);
 
   const val = useMemo(
     () => ({ user, ready, signup, signin, signout, refresh }),
