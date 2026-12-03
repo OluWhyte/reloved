@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -126,12 +127,18 @@ export default function Landing() {
             {filtered.map((i) => (
               <a key={i.id} href={`/items/${i.id}`}>
                 <Card className="h-full overflow-hidden transition-shadow hover:shadow-md">
-                  <div className="grid h-44 place-items-center overflow-hidden bg-gradient-to-br from-stone-100 to-stone-200 text-5xl">
+                  <div className="relative h-44 overflow-hidden bg-gradient-to-br from-stone-100 to-stone-200">
                     {i.photos[0] ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={i.photos[0]} alt={i.title} className="h-full w-full object-cover" />
+                      <Image
+                        src={i.photos[0]}
+                        alt={i.title}
+                        fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        className="object-cover"
+                        loading="lazy"
+                      />
                     ) : (
-                      <span>📦</span>
+                      <div className="grid h-full place-items-center text-5xl">📦</div>
                     )}
                   </div>
                   <div className="space-y-2 p-4">

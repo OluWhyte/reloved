@@ -3,6 +3,21 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  images: {
+    // Supabase Storage CDN — where uploaded listing photos live
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "vvbvsrjfbxwuypahsjwt.supabase.co",
+        pathname: "/storage/v1/object/public/**",
+      },
+    ],
+    // Sizes served to the browser — covers mobile, tablet, desktop
+    deviceSizes: [390, 640, 828, 1080, 1200],
+    imageSizes: [64, 128, 256, 384],
+    formats: ["image/webp"],
+    minimumCacheTTL: 60 * 60 * 24 * 30, // 30 days
+  },
 };
 
 export default nextConfig;

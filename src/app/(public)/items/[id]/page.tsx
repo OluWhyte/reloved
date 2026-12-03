@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import type { Claim, Listing } from "@/lib/types";
 import { STORY_LABEL } from "@/lib/brand";
 import { Card, Button, LinkButton, Badge, Alert, PageHeader } from "@/components/ui";
+import PhotoGallery from "@/components/PhotoGallery";
 
 export default function ItemPage() {
   return (
@@ -81,12 +82,7 @@ function ItemDetail() {
         {/* Item detail */}
         <div className="space-y-4 lg:col-span-2">
           <Card className="overflow-hidden">
-            <div className="grid h-56 place-items-center overflow-hidden bg-gradient-to-br from-stone-100 to-stone-200 text-7xl sm:h-72">
-              {item.photos[0] ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.photos[0]} alt={item.title} className="h-full w-full object-cover" />
-              ) : <span>📦</span>}
-            </div>
+            <PhotoGallery photos={item.photos} title={item.title} />
             <div className="space-y-3 p-5 sm:p-6">
               <div className="flex flex-wrap gap-1.5">
                 <Badge variant={item.status === "available" ? "default" : "dark"}>{item.status.replace("_", " ")}</Badge>
