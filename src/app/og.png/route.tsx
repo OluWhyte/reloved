@@ -1,8 +1,6 @@
 import { ImageResponse } from "next/og";
 import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
 
-export const runtime = "edge";
-
 export async function GET() {
   return new ImageResponse(
     (
