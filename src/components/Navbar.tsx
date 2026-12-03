@@ -20,15 +20,13 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop + tablet nav */}
+        {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-1">
-          <LinkButton href="/browse" variant="ghost" size="sm">Browse items</LinkButton>
           <LinkButton href="/how-it-works" variant="ghost" size="sm">How it works</LinkButton>
           <LinkButton href="/donate" variant="ghost" size="sm">Support us</LinkButton>
-          <LinkButton href="/impact" variant="ghost" size="sm">Impact Wall</LinkButton>
         </nav>
 
         <div className="hidden md:flex items-center gap-1.5">
-          <LinkButton href="/list" size="sm">List item</LinkButton>
           {user ? (
             <>
               <LinkButton href="/dashboard" variant="ghost" size="sm">Dashboard</LinkButton>
