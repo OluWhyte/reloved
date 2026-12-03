@@ -67,17 +67,6 @@ function VerifyContent() {
       )}
 
       <div className="space-y-1">
-        <label className="text-sm font-medium text-stone-700">Email</label>
-        <Input
-          type="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-      </div>
-
-      <div className="space-y-1">
         <label className="text-sm font-medium text-stone-700">Verification code</label>
         <Input
           inputMode="numeric"
