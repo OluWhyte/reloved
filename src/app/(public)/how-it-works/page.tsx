@@ -1,5 +1,22 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND_NAME } from "@/lib/brand";
+
+export const metadata: Metadata = {
+  title: "How It Works",
+  description:
+    "Learn how to list a pre-loved item, claim for free, and earn karma points on Reloved.",
+  openGraph: {
+    title: "How It Works",
+    description:
+      "Learn how to list a pre-loved item, claim for free, and earn karma points on Reloved.",
+  },
+  twitter: {
+    title: "How It Works",
+    description:
+      "Learn how to list a pre-loved item, claim for free, and earn karma points on Reloved.",
+  },
+};
 
 function Step({ number, title, children }: {
   number: string;

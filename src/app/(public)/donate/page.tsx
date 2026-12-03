@@ -1,4 +1,21 @@
+import type { Metadata } from "next";
 import { BRAND_NAME } from "@/lib/brand";
+
+export const metadata: Metadata = {
+  title: "Support Us",
+  description:
+    "Support Reloved and help us keep the platform free for donors and recipients across Nigeria.",
+  openGraph: {
+    title: "Support Us",
+    description:
+      "Support Reloved and help us keep the platform free for donors and recipients across Nigeria.",
+  },
+  twitter: {
+    title: "Support Us",
+    description:
+      "Support Reloved and help us keep the platform free for donors and recipients across Nigeria.",
+  },
+};
 import { Card, LinkButton, PageHeader } from "@/components/ui";
 
 export default function DonatePage() {
