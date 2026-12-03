@@ -267,7 +267,7 @@ export default function ListPage() {
                     key={m}
                     type="button"
                     onClick={() => { if (!locked) setSelectionMethod(m); }}
-                    className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors ${locked ? "cursor-not-allowed opacity-50" : "hover:bg-stone-50"}`}
+                    className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors ${locked ? "group cursor-not-allowed opacity-50" : "hover:bg-stone-50"}`}
                   >
                     <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
                       selectionMethod === m ? "border-stone-900 bg-stone-900" : "border-stone-300"
@@ -278,14 +278,15 @@ export default function ListPage() {
                         </svg>
                       )}
                     </span>
-                    <div>
+                    <div className="relative">
                       <span className="font-semibold text-stone-800">
                         {m === "fcfs" ? "First to Claim" : "I'll Pick Myself"}
                       </span>
                       {locked && (
-                        <p className="text-xs text-stone-400">
-                          <Link href="/signin" className="underline">Sign in</Link> to use this
-                        </p>
+                        <div className="pointer-events-none absolute bottom-full left-0 mb-2 w-44 rounded-lg bg-stone-900 px-3 py-2 text-xs text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">
+                          <Link href="/signin" className="underline pointer-events-auto">Sign in</Link> to pick your own recipient
+                          <div className="absolute left-3 top-full border-4 border-transparent border-t-stone-900" />
+                        </div>
                       )}
                     </div>
                   </button>
