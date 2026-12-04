@@ -1,14 +1,15 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BRAND_NAME } from "@/lib/brand";
 
-export default function Footer() {
-  const pathname = usePathname();
+const HIDE_ON = ["/dashboard"];
 
-  // No footer on dashboard — it has its own navigation
-  if (pathname === "/dashboard") return null;
+function FooterInner() {
+  const pathname = usePathname();
+  if (HIDE_ON.includes(pathname)) return null;
 
   return (
     <footer className="border-t border-stone-200 bg-white">
@@ -48,5 +49,13 @@ export default function Footer() {
         </div>
       </div>
     </footer>
+  );
+}
+
+export default function Footer() {
+  return (
+    <Suspense fallback={null}>
+      <FooterInner />
+    </Suspense>
   );
 }
