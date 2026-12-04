@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/lib/auth-api";
 import { api, firstName } from "@/lib/api";
 import type { Claim, Listing } from "@/lib/types";
@@ -8,7 +9,6 @@ import { useDashboardActions } from "@/components/dash-actions";
 import { ClaimsList } from "@/components/ClaimsList";
 import { MyListings } from "@/components/MyListings";
 import { AttentionPanel } from "@/components/AttentionPanel";
-import { Card, LinkButton, PageHeader } from "@/components/ui";
 
 export default function DashboardPage() {
   const { user } = useAuth();
@@ -56,7 +56,6 @@ export default function DashboardPage() {
     </div>
   );
 
-  // The listings that back the user's own claims (needed by AttentionPanel for titles)
   const claimListings = myListings.filter((l) =>
     myClaims.some((c) => c.listingId === l.id)
   );
@@ -64,23 +63,35 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5 py-6">
 
-      {/* Welcome card */}
-      <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-        <div>
-          <PageHeader title={`Hi ${firstName(user.name)}`} />
-          <p className="mt-1 text-sm text-stone-500">
-            <span className="font-semibold text-stone-900">{user.karmaPoints}</span>{" "}
-            karma point{user.karmaPoints !== 1 ? "s" : ""}
-          </p>
+      {/* ── Greeting (outside card) ───────────────────────────── */}
+      <h1 className="text-2xl font-black sm:text-3xl">Hi, {firstName(user.name)}</h1>
+
+      {/* ── Hero card ─────────────────────────────────────────── */}
+      <div className="relative overflow-hidden rounded-2xl bg-stone-900 p-6 sm:p-8 text-white">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full border border-white/5" />
+        <div className="pointer-events-none absolute -right-8 -top-8 h-48 w-48 rounded-full border border-white/5" />
+
+        <div className="inline-flex flex-col">
+          <p className="text-xs font-bold uppercase tracking-widest text-stone-500">Reloved Points</p>
+          <p className="mt-1 text-5xl font-black tabular-nums sm:text-6xl">{user.karmaPoints}</p>
         </div>
-        <LinkButton href="/list">+ List item</LinkButton>
-      </Card>
+
+        {/* Quick actions — bottom right of card */}
+        <div className="absolute bottom-6 right-6 flex gap-2">
+          <Link href="/browse" className="rounded-lg bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition-colors">
+            Browse
+          </Link>
+          <Link href="/list" className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-stone-900 hover:bg-stone-100 transition-colors">
+            List item
+          </Link>
+        </div>
+      </div>
+      <p className="-mt-4 text-[11px] text-stone-400">Earn 1 Reloved Point for each item you deliver.</p>
 
       {loading ? (
         <div className="py-16 text-center text-stone-400">Loading dashboard…</div>
       ) : (
         <>
-          {/* Attention panel — only renders when there's something to act on */}
           <AttentionPanel
             myListings={myListings}
             listingClaims={listingClaims}
@@ -89,7 +100,6 @@ export default function DashboardPage() {
             onAction={reload}
           />
 
-          {/* Summary cards */}
           <div className="grid gap-5 lg:grid-cols-2">
             <MyListings listings={myListings} claims={listingClaims} onPick={reload} />
             <ClaimsList

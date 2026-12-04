@@ -65,7 +65,7 @@ function GuestSuccess({ item }: { item: Listing }) {
         <p className="text-xs text-stone-500">
           Admin will contact you by phone when someone claims your item.{" "}
           <Link href="/signup" className="font-semibold text-stone-900 underline">Create a free account</Link>{" "}
-          to track claims and earn karma points on future listings.
+          to track claims and earn Reloved Points on future listings.
         </p>
       </Card>
     </div>
@@ -169,7 +169,7 @@ export default function ListPage() {
             <Link href="/signup" className="font-semibold text-stone-700 underline">Create a free account</Link>
             {" "}or{" "}
             <Link href="/signin" className="font-semibold text-stone-700 underline">sign in</Link>
-            {" "}to earn karma points and track your listings in a dashboard.
+            {" "}to earn Reloved Points and track your listings in a dashboard.
           </p>
         )}
       </div>
@@ -254,46 +254,41 @@ export default function ListPage() {
 
           <Field label="Photos" required error={errors.photos}>
             <div className="space-y-3">
-              {/* Preview strip */}
-              {photoPreviews.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {photoPreviews.map((src, i) => (
-                    <div key={i} className="relative h-20 w-20 overflow-hidden rounded-lg border border-stone-200">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={src} alt="" className="h-full w-full object-cover" />
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPhotoFiles((prev) => prev.filter((_, j) => j !== i));
-                          setPhotoPreviews((prev) => prev.filter((_, j) => j !== i));
-                        }}
-                        className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-stone-900/80 text-white text-xs hover:bg-black"
-                        aria-label="Remove photo"
-                      >
-                        ×
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {/* Previews + add button in one row */}
+              <div className="flex flex-wrap gap-2">
+                {photoPreviews.map((src, i) => (
+                  <div key={i} className="relative h-20 w-20 overflow-hidden rounded-lg border border-stone-200">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoFiles((prev) => prev.filter((_, j) => j !== i));
+                        setPhotoPreviews((prev) => prev.filter((_, j) => j !== i));
+                      }}
+                      className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-stone-900/80 text-white text-xs hover:bg-black"
+                      aria-label="Remove photo"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
 
-              {/* Upload button */}
-              {photoFiles.length < 5 && (
-                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-stone-300 px-4 py-3 text-sm text-stone-500 hover:border-stone-500 hover:text-stone-700 transition-colors">
-                  <svg className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>
-                    {photoFiles.length === 0
-                      ? "Add photos (1–5, max 3 MB each)"
-                      : `Add more (${photoFiles.length}/5)`}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
-                    multiple
-                    className="sr-only"
-                    onChange={(e) => {
+                {/* Add button — same size as previews */}
+                {photoFiles.length < 5 && (
+                  <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-stone-300 text-stone-400 hover:border-stone-500 hover:text-stone-600 transition-colors">
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    <span className="text-[10px] font-medium text-center leading-tight px-1">
+                      {photoFiles.length === 0 ? "Add photo" : `${photoFiles.length}/5`}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/jpg,image/png,image/webp,image/gif"
+                      multiple
+                      className="sr-only"
+                      onChange={(e) => {
                       const incoming = Array.from(e.target.files ?? []);
                       const errs: Errors = { ...errors };
                       const valid: File[] = [];
@@ -315,8 +310,9 @@ export default function ListPage() {
                       e.target.value = "";
                     }}
                   />
-                </label>
-              )}
+                  </label>
+                )}
+              </div>
               <p className="text-xs text-stone-400">JPEG, PNG, WebP or GIF · max 3 MB each · up to 5 photos</p>
             </div>
           </Field>

@@ -5,16 +5,16 @@ import { BRAND_NAME } from "@/lib/brand";
 export const metadata: Metadata = {
   title: "How It Works",
   description:
-    "Learn how to list a pre-loved item, claim for free, and earn karma points on Reloved.",
+    "Learn how to list a pre-loved item, claim for free, and earn Reloved Points on Reloved.",
   openGraph: {
     title: "How It Works",
     description:
-      "Learn how to list a pre-loved item, claim for free, and earn karma points on Reloved.",
+      "Learn how to list a pre-loved item, claim for free, and earn Reloved Points on Reloved.",
   },
   twitter: {
     title: "How It Works",
     description:
-      "Learn how to list a pre-loved item, claim for free, and earn karma points on Reloved.",
+      "Learn how to list a pre-loved item, claim for free, and earn Reloved Points on Reloved.",
   },
 };
 
@@ -90,8 +90,8 @@ export default function HowItWorksPage() {
             The recipient either collects the item from an agreed Safe Spot, or arranges a courier
             at their own cost. The donor pays nothing for delivery.
           </Step>
-          <Step number="5" title="Earn Karma Points">
-            Every time a delivery is confirmed, you earn <strong>+1 Karma Point</strong>. Points
+          <Step number="5" title="Earn Reloved Points">
+            Every time a delivery is confirmed, you earn <strong>+1 Reloved Point</strong>. Points
             show on your profile and reflect your contribution to the community.
           </Step>
         </div>
@@ -125,11 +125,11 @@ export default function HowItWorksPage() {
         </div>
       </Section>
 
-      {/* Karma Points */}
-      <Section title="Karma Points">
+      {/* Reloved Points */}
+      <Section title="Reloved Points">
         <div className="rounded-xl border border-stone-200 bg-stone-50 p-6 space-y-4">
           <p className="text-sm leading-relaxed text-stone-700">
-            Karma Points are {BRAND_NAME}&apos;s way of recognising donors. Every confirmed delivery
+            Reloved Points are {BRAND_NAME}&apos;s way of recognising donors. Every confirmed delivery
             adds <strong>+1 point</strong> to your profile. They don&apos;t have a cash value — they
             are a public record of how much you&apos;ve contributed.
           </p>
