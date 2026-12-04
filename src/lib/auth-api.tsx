@@ -66,6 +66,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signout = useCallback(async () => {
     try { await api.signout(); } catch { /* cookie is cleared best-effort */ }
     setUser(null);
+    window.location.href = "/";
   }, []);
 
   const val = useMemo(
