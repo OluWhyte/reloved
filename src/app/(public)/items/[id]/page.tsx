@@ -18,6 +18,55 @@ export default function ItemPage() {
   );
 }
 
+function ClaimAction({ item, method, setMethod, msg, onClaim }: {
+  item: Listing;
+  method: "pickup" | "courier";
+  setMethod: (m: "pickup" | "courier") => void;
+  msg: string | null;
+  onClaim: () => void;
+}) {
+  return (
+    <div className="space-y-3">
+      {msg && <Alert variant="info">{msg}</Alert>}
+      <div className="grid gap-2">
+        {(["pickup", "courier"] as const).map((m) => (
+          <button
+            key={m}
+            onClick={() => setMethod(m)}
+            className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+              method === m ? "border-stone-900 bg-stone-50" : "border-stone-200 hover:border-stone-400"
+            }`}
+          >
+            <div className="font-bold">
+              {m === "pickup" ? "Self-Pickup — Free" : "Courier — Coming soon"}
+            </div>
+            <div className="text-stone-500 text-xs mt-0.5">
+              {m === "pickup"
+                ? "You arrange collection from the donor directly."
+                : "We'll get a live courier quote once this feature is ready."}
+            </div>
+          </button>
+        ))}
+      </div>
+      {method === "courier" && (
+        <p className="text-xs text-stone-400">
+          Courier coming soon — select self-pickup to claim now.
+        </p>
+      )}
+      <Button
+        className="w-full"
+        onClick={onClaim}
+        disabled={method === "courier"}
+      >
+        I Want This!
+      </Button>
+      <LinkButton href="/dashboard" variant="ghost" className="w-full">
+        Track in Dashboard
+      </LinkButton>
+    </div>
+  );
+}
+
 function ItemDetail() {
   const params = useParams<{ id: string }>();
   const id = params.id as string;
@@ -31,13 +80,17 @@ function ItemDetail() {
 
   const reload = useCallback(async () => {
     try {
-      const [{ item }, { claims }] = await Promise.all([api.listing(id), api.claims({ listingId: id })]);
+      const { item } = await api.listing(id);
       setItem(item);
-      setClaims(claims);
+      // Only fetch claims if signed in — the endpoint requires auth
+      if (user) {
+        const { claims } = await api.claims({ listingId: id });
+        setClaims(claims);
+      }
     } catch {
       setNotFound(true);
     }
-  }, [id]);
+  }, [id, user]);
 
   useEffect(() => {
     const t = setTimeout(reload, 0);
@@ -79,6 +132,7 @@ function ItemDetail() {
   return (
     <div className="py-6">
       <div className="grid gap-6 lg:grid-cols-3">
+
         {/* Item detail */}
         <div className="space-y-4 lg:col-span-2">
           <Card className="overflow-hidden">
@@ -93,51 +147,44 @@ function ItemDetail() {
               <PageHeader title={item.title} />
               <p className="text-sm text-stone-500">{item.location} · by {item.donorName}</p>
               <p className="text-stone-700">{item.description}</p>
-              <div className="rounded-lg bg-stone-50 p-4 text-sm">
-                <div className="font-bold text-stone-900">{STORY_LABEL}</div>
-                <div className="mt-1 italic text-stone-600">&ldquo;{item.originStory}&rdquo;</div>
-              </div>
+              {item.originStory && (
+                <div className="rounded-lg bg-stone-50 p-4 text-sm">
+                  <div className="font-bold text-stone-900">{STORY_LABEL}</div>
+                  <div className="mt-1 italic text-stone-600">&ldquo;{item.originStory}&rdquo;</div>
+                </div>
+              )}
               {item.lockedByName && (
                 <p className="text-sm font-semibold text-stone-700">Locked for {item.lockedByName}</p>
               )}
+
+              {/* Claim action — inline on mobile, hidden on desktop (shown in sidebar) */}
+              <div className="border-t border-stone-100 pt-4 lg:hidden">
+                <ClaimAction
+                  item={item}
+                  method={method}
+                  setMethod={setMethod}
+                  msg={msg}
+                  onClaim={wantThis}
+                />
+              </div>
             </div>
           </Card>
         </div>
 
-        {/* Claim sidebar */}
-        <div className="space-y-4">
+        {/* Claim sidebar — desktop only */}
+        <div className="hidden lg:block space-y-4">
           <Card className="space-y-4 p-5">
             <h2 className="font-black text-lg">I Want This</h2>
-            {msg && <Alert variant="info">{msg}</Alert>}
-            <div className="grid gap-2">
-              {(["pickup", "courier"] as const).map((m) => (
-                <button
-                  key={m}
-                  onClick={() => setMethod(m)}
-                  className={`rounded-lg border p-3 text-left text-sm transition-colors ${
-                    method === m ? "border-stone-900 bg-stone-50" : "border-stone-200 hover:border-stone-400"
-                  }`}
-                >
-                  <div className="font-bold">
-                    {m === "pickup" ? "Self-Pickup — Free" : "Courier — Coming soon"}
-                  </div>
-                  <div className="text-stone-500 text-xs mt-0.5">
-                    {m === "pickup"
-                      ? "You arrange collection from the donor directly."
-                      : "We'll get a live courier quote once this feature is ready."}
-                  </div>
-                </button>
-              ))}
-            </div>
-            {method === "courier" && (
-              <p className="rounded-lg bg-stone-100 px-3 py-2 text-xs text-stone-500">
-                Courier booking is coming soon. Select self-pickup to claim now, or check back later.
-              </p>
-            )}
-            <Button className="w-full" onClick={wantThis}>I Want This!</Button>
-            <LinkButton href="/dashboard" variant="ghost" className="w-full">Track in Dashboard</LinkButton>
+            <ClaimAction
+              item={item}
+              method={method}
+              setMethod={setMethod}
+              msg={msg}
+              onClaim={wantThis}
+            />
           </Card>
         </div>
+
       </div>
     </div>
   );

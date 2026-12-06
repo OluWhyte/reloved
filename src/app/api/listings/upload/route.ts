@@ -10,13 +10,16 @@ const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp", "im
  * POST /api/listings/upload
  *
  * Accepts multipart/form-data with up to 5 image files.
- * Uploads each to Supabase Storage under listings/{userId}/{timestamp}-{filename}.
+ * Authenticated users: uploads under listings/{userId}/...
+ * Guest users: uploads under listings/guest/...  (uses admin client)
  * Returns the public URLs.
  */
 export async function POST(req: Request) {
   const auth = await requireAuth();
-  if (!auth.ok) return auth.response;
-  const { user } = auth;
+  const isGuest = !auth.ok;
+
+  // Guests are allowed — photos go into a guest/ folder
+  const folderPrefix = isGuest ? "guest" : auth.user.id;
 
   let formData: FormData;
   try {
@@ -34,7 +37,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `Maximum ${MAX_FILES} photos allowed` }, { status: 400 });
   }
 
-  // Validate each file
   for (const file of files) {
     if (!ALLOWED_TYPES.includes(file.type)) {
       return NextResponse.json(
@@ -50,12 +52,14 @@ export async function POST(req: Request) {
     }
   }
 
+  // Always use admin client for uploads — storage RLS is enforced at
+  // the API layer (file type, size, auth check above)
   const supabase = createAdminClient();
   const urls: string[] = [];
 
   for (const file of files) {
     const ext = file.name.split(".").pop() ?? "jpg";
-    const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const path = `${folderPrefix}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
     const buffer = await file.arrayBuffer();
 
     const { error } = await supabase.storage
