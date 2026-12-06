@@ -42,6 +42,7 @@ export default function Navbar() {
         <div className="hidden md:flex items-center gap-1.5">
           {user ? (
             <>
+              <LinkButton href="/list" size="sm">List item</LinkButton>
               <LinkButton href="/dashboard" variant="ghost" size="sm">Dashboard</LinkButton>
               <Button variant="ghost" size="sm" onClick={signout}>Sign out</Button>
             </>
