@@ -78,9 +78,6 @@ function ClaimAction({ item, method, setMethod, msg, onClaim }: {
       >
         I Want This!
       </Button>
-      <LinkButton href="/dashboard" variant="ghost" className="w-full">
-        Track in Dashboard
-      </LinkButton>
     </div>
   );
 }
