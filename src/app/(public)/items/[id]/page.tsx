@@ -18,6 +18,24 @@ export default function ItemPage() {
   );
 }
 
+function DonorPanel({ listingId, claimCount }: { listingId: string; claimCount: number }) {
+  return (
+    <div className="space-y-3">
+      <div className="rounded-md bg-stone-50 px-4 py-3 text-sm text-stone-600">
+        <p className="font-semibold text-stone-900">Your listing</p>
+        <p className="mt-0.5 text-xs">
+          {claimCount === 0
+            ? "No claims yet."
+            : `${claimCount} claim${claimCount !== 1 ? "s" : ""} so far.`}
+        </p>
+      </div>
+      <LinkButton href="/dashboard" className="w-full">
+        View claims in Dashboard
+      </LinkButton>
+    </div>
+  );
+}
+
 function ClaimAction({ item, method, setMethod, msg, onClaim }: {
   item: Listing;
   method: "pickup" | "courier";
@@ -162,13 +180,17 @@ function ItemDetail() {
 
               {/* Claim action — inline on mobile, hidden on desktop (shown in sidebar) */}
               <div className="border-t border-stone-100 pt-4 lg:hidden">
-                <ClaimAction
-                  item={item}
-                  method={method}
-                  setMethod={setMethod}
-                  msg={msg}
-                  onClaim={wantThis}
-                />
+                {user && item.donorId === user.id ? (
+                  <DonorPanel listingId={item.id} claimCount={claims.length} />
+                ) : (
+                  <ClaimAction
+                    item={item}
+                    method={method}
+                    setMethod={setMethod}
+                    msg={msg}
+                    onClaim={wantThis}
+                  />
+                )}
               </div>
             </div>
           </Card>
@@ -177,14 +199,20 @@ function ItemDetail() {
         {/* Claim sidebar — desktop only */}
         <div className="hidden lg:block space-y-4">
           <Card className="space-y-4 p-5">
-            <h2 className="font-black text-lg">I Want This</h2>
-            <ClaimAction
-              item={item}
-              method={method}
-              setMethod={setMethod}
-              msg={msg}
-              onClaim={wantThis}
-            />
+            {user && item.donorId === user.id ? (
+              <DonorPanel listingId={item.id} claimCount={claims.length} />
+            ) : (
+              <>
+                <h2 className="font-black text-lg">I Want This</h2>
+                <ClaimAction
+                  item={item}
+                  method={method}
+                  setMethod={setMethod}
+                  msg={msg}
+                  onClaim={wantThis}
+                />
+              </>
+            )}
           </Card>
         </div>
 
