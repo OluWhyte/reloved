@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { createAnonClient } from "@/lib/supabase/server";
+import { createAnonClient, createAdminClient } from "@/lib/supabase/server";
 import { requireAuth } from "@/lib/auth";
 import { makeDeliveryCode } from "@/lib/delivery";
 import { CATEGORIES } from "@/lib/types";
@@ -64,12 +64,6 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  // Check if user is authenticated
-  const auth = await requireAuth();
-  if (!auth.ok) return auth.response;
-
-  const { user, supabase } = auth;
-
   const body = await req.json().catch(() => null);
   const parsed = Schema.safeParse(body);
   if (!parsed.success) {
@@ -78,21 +72,37 @@ export async function POST(req: Request) {
 
   const d = parsed.data;
 
-  // Authenticated user — use their ID as donor_id
-  // Ensure the profile row exists — the listings table has a FK on profiles(id).
-  // A profile can be missing if the user authenticated via OTP but the upsert failed,
-  // or if they signed in through a different path. This is a safe no-op if it already exists.
-  await supabase.from("profiles").upsert({
-    id: user.id,
-    name: d.donorName,
-    phone: d.donorPhone ?? null,
-    karma_points: 0,
-  }, { onConflict: "id", ignoreDuplicates: true });
+  // Try to get the authenticated user — guests are allowed too.
+  const auth = await requireAuth();
+  const isGuest = !auth.ok;
+
+  // Guests must provide contact details
+  if (isGuest) {
+    if (!d.donorPhone || d.donorPhone.trim().length < 7) {
+      return NextResponse.json({ error: "Phone number is required for guest listings" }, { status: 400 });
+    }
+  }
+
+  // Use user-scoped client for authenticated users, admin client for guests
+  // (guests have no session, so the admin client handles the insert on their behalf
+  // after the API has validated their contact details)
+  const supabase = isGuest ? createAdminClient() : auth.supabase;
+  const donorId = isGuest ? null : auth.user.id;
+
+  // For authenticated users, ensure profile row exists
+  if (!isGuest) {
+    await supabase.from("profiles").upsert({
+      id: auth.user.id,
+      name: d.donorName,
+      phone: d.donorPhone ?? null,
+      karma_points: 0,
+    }, { onConflict: "id", ignoreDuplicates: true });
+  }
 
   const { data, error } = await supabase
     .from("listings")
     .insert({
-      donor_id: user.id,
+      donor_id: donorId,
       donor_name: d.donorName,
       donor_phone: d.donorPhone ?? null,
       donor_email: d.donorEmail ?? null,
@@ -105,7 +115,7 @@ export async function POST(req: Request) {
       photos: d.photos,
       estimated_value: d.estimatedValue,
       value_currency: d.valueCurrency,
-      selection_method: d.selectionMethod,
+      selection_method: isGuest ? "fcfs" : d.selectionMethod, // guests locked to fcfs
       status: "available",
       delivery_code: makeDeliveryCode(),
     })
