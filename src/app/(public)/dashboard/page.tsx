@@ -23,7 +23,7 @@ function TabbedActivity({ myListings, listingClaims, myClaims, onPick, onPickup,
   const [tab, setTab] = useState<"listings" | "claims">("listings");
 
   return (
-    <div>
+    <div className="pl-2">
       {/* Tab bar */}
       <div className="flex gap-6 border-b border-stone-200">
         {([

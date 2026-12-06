@@ -64,9 +64,10 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  // Must be signed in to list an item.
+  // Check if user is authenticated
   const auth = await requireAuth();
   if (!auth.ok) return auth.response;
+
   const { user, supabase } = auth;
 
   const body = await req.json().catch(() => null);
@@ -76,6 +77,17 @@ export async function POST(req: Request) {
   }
 
   const d = parsed.data;
+
+  // Authenticated user — use their ID as donor_id
+  // Ensure the profile row exists — the listings table has a FK on profiles(id).
+  // A profile can be missing if the user authenticated via OTP but the upsert failed,
+  // or if they signed in through a different path. This is a safe no-op if it already exists.
+  await supabase.from("profiles").upsert({
+    id: user.id,
+    name: d.donorName,
+    phone: d.donorPhone ?? null,
+    karma_points: 0,
+  }, { onConflict: "id", ignoreDuplicates: true });
 
   const { data, error } = await supabase
     .from("listings")
@@ -100,7 +112,10 @@ export async function POST(req: Request) {
     .select()
     .single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("[listings POST] Supabase error:", JSON.stringify(error));
+    return NextResponse.json({ error: error.message, code: error.code }, { status: 500 });
+  }
   return NextResponse.json({ item: mapListing(data) }, { status: 201 });
 }
 

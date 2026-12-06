@@ -191,3 +191,8 @@ create index if not exists claims_recipient_id_idx   on public.claims(recipient_
 create index if not exists claims_status_idx         on public.claims(status);
 create index if not exists stories_listing_id_idx    on public.thank_stories(listing_id);
 create index if not exists stories_recipient_id_idx  on public.thank_stories(recipient_id);
+
+-- Allow inserting new listings (for authenticated donors and guests)
+create policy "listings: insert own"
+  on public.listings for insert
+  with check (auth.role() = 'anonymous' or auth.uid() is not null);

@@ -43,8 +43,6 @@ export type AuthResult =
 export async function requireAuth(): Promise<AuthResult> {
   const supabase = await createSessionClient();
 
-  // getUser() hits Supabase Auth, verifies the JWT, and refreshes
-  // the session if needed (cookie is updated transparently).
   const { data: { user }, error } = await supabase.auth.getUser();
 
   if (error || !user) {
@@ -53,6 +51,16 @@ export async function requireAuth(): Promise<AuthResult> {
       response: NextResponse.json({ error: "Authentication required" }, { status: 401 }),
     };
   }
+
+  // Guarantee the profile row exists. This is a no-op for most requests
+  // but self-heals users whose profile was never created (e.g. OTP signup
+  // where the upsert failed). Without this, any FK to profiles(id) fails.
+  await supabase.from("profiles").upsert({
+    id: user.id,
+    name: user.user_metadata?.name ?? user.email?.split("@")[0] ?? "User",
+    phone: user.user_metadata?.phone ?? null,
+    karma_points: 0,
+  }, { onConflict: "id", ignoreDuplicates: true });
 
   return {
     ok: true,
