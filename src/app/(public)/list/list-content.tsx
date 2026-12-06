@@ -120,19 +120,22 @@ export default function ListPage() {
     setErrors({});
 
     // Verify Turnstile token server-side before doing anything
-    if (!turnstileToken) {
-      setErrors({ general: "Please complete the bot check." });
-      return;
-    }
-    const verifyRes = await fetch("/api/turnstile/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ token: turnstileToken }),
-    });
-    if (!verifyRes.ok) {
-      const v = await verifyRes.json();
-      setErrors({ general: v.error ?? "Bot check failed. Please try again." });
-      return;
+    // Skip if no site key configured (local dev without Turnstile)
+    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
+      if (!turnstileToken) {
+        setErrors({ general: "Please complete the bot check." });
+        return;
+      }
+      const verifyRes = await fetch("/api/turnstile/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: turnstileToken }),
+      });
+      if (!verifyRes.ok) {
+        const v = await verifyRes.json();
+        setErrors({ general: v.error ?? "Bot check failed. Please try again." });
+        return;
+      }
     }
 
     setBusy(true);
@@ -389,16 +392,18 @@ export default function ListPage() {
           </Field>
         </Card>
 
-        {/* Turnstile bot check */}
-        <Turnstile
-          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-          onSuccess={(token) => setTurnstileToken(token)}
-          onExpire={() => setTurnstileToken(null)}
-          onError={() => setTurnstileToken(null)}
-        />
+        {/* Turnstile bot check — only shown when site key is configured */}
+        {process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && (
+          <Turnstile
+            siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY}
+            onSuccess={(token) => setTurnstileToken(token)}
+            onExpire={() => setTurnstileToken(null)}
+            onError={() => setTurnstileToken(null)}
+          />
+        )}
 
         <div className="flex justify-end">
-          <Button className="w-full sm:w-auto" type="submit" disabled={busy || !turnstileToken}>
+          <Button className="w-full sm:w-auto" type="submit" disabled={busy || (!!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !turnstileToken)}>
             {busy ? "Publishing…" : "Publish listing"}
           </Button>
         </div>
