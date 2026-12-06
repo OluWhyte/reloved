@@ -98,28 +98,23 @@ export default function Landing() {
         {/* Main content */}
         <div className="flex-1 min-w-0 space-y-4">
 
-          {/* Mobile: search + category pills */}
-          <div className="flex flex-col gap-2 md:hidden">
+          {/* Mobile: search + category dropdown side by side */}
+          <div className="flex gap-2 md:hidden">
             <Input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Search items, location…"
+              placeholder="Search…"
+              className="min-w-0"
             />
-            <div className="flex flex-wrap gap-1">
+            <select
+              value={cat}
+              onChange={(e) => setCat(e.target.value)}
+              className="shrink-0 rounded-lg border border-stone-300 bg-white px-2 py-2 text-sm text-stone-700 focus:border-stone-900 focus:outline-none"
+            >
               {ALL_CATS.map((c) => (
-                <button
-                  key={c}
-                  onClick={() => setCat(c)}
-                  className={`rounded-none border px-2.5 py-1 text-xs font-semibold transition-colors ${
-                    cat === c
-                      ? "border-stone-900 bg-stone-900 text-white"
-                      : "border-stone-200 bg-white text-stone-600 hover:border-stone-400 hover:text-stone-900"
-                  }`}
-                >
-                  {c}
-                </button>
+                <option key={c} value={c}>{c}</option>
               ))}
-            </div>
+            </select>
           </div>
 
           {/* Grid */}
