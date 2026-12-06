@@ -82,7 +82,7 @@ interface CardProps {
 
 export function Card({ className, children }: CardProps) {
   return (
-    <div className={cn("rounded-xl border border-stone-200 bg-white shadow-sm", className)}>
+    <div className={cn("rounded-md border border-stone-200 bg-white shadow-sm", className)}>
       {children}
     </div>
   );
