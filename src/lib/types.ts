@@ -39,6 +39,7 @@ export interface Listing {
   valueCurrency: CurrencyCode;
   selectionMethod: SelectionMethod;
   status: ListingStatus;
+  needsReview: boolean;
   lockedClaimId?: string;
   lockedByName?: string;
   deliveryCode: string;

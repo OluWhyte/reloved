@@ -19,6 +19,7 @@ function mapListing(r: Record<string, unknown>) {
     valueCurrency: r.value_currency,
     selectionMethod: r.selection_method,
     status: r.status,
+    needsReview: r.needs_review ?? false,
     lockedClaimId: r.locked_claim_id,
     lockedByName: r.locked_by_name,
     deliveryCode: r.delivery_code,

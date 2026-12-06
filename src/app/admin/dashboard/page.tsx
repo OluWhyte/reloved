@@ -16,6 +16,7 @@ type Stats = {
   stories: number;
   newClaims: number;
   overdue: number;
+  pendingReview: number;
 };
 
 function DashboardContent() {
@@ -61,21 +62,22 @@ function DashboardContent() {
         {stats && (
           <div className="space-y-3">
             {/* Needs attention */}
-            {(stats.newClaims > 0 || stats.overdue > 0) && (
-              <div className="grid grid-cols-2 gap-3">
+            {(stats.newClaims > 0 || stats.overdue > 0 || stats.pendingReview > 0) && (
+              <div className="grid grid-cols-3 gap-3">
                 <Card className={`p-5 text-center ${stats.newClaims > 0 ? "border-amber-300 bg-amber-50" : ""}`}>
                   <div className="text-3xl font-black text-stone-900">{stats.newClaims}</div>
-                  <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    New claims
-                  </div>
+                  <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">New claims</div>
                   <div className="mt-0.5 text-xs text-stone-400">Need coordination</div>
                 </Card>
                 <Card className={`p-5 text-center ${stats.overdue > 0 ? "border-red-300 bg-red-50" : ""}`}>
                   <div className="text-3xl font-black text-stone-900">{stats.overdue}</div>
-                  <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">
-                    Overdue
-                  </div>
+                  <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Overdue</div>
                   <div className="mt-0.5 text-xs text-stone-400">Past arranged date</div>
+                </Card>
+                <Card className={`p-5 text-center ${stats.pendingReview > 0 ? "border-blue-300 bg-blue-50" : ""}`}>
+                  <div className="text-3xl font-black text-stone-900">{stats.pendingReview}</div>
+                  <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Review queue</div>
+                  <div className="mt-0.5 text-xs text-stone-400">Guest listings</div>
                 </Card>
               </div>
             )}

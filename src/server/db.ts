@@ -12,7 +12,7 @@ const seedListings: Listing[] = [
     category: "Furniture", condition: "Good", location: "Lekki Phase 1, Lagos",
     originStory: "Bought this when my daughter was born.",
     photos: [], estimatedValue: 45000, valueCurrency: "NGN",
-    selectionMethod: "fcfs", status: "available", deliveryCode: "482913", createdAt: now(),
+    needsReview: false, selectionMethod: "fcfs", status: "available", deliveryCode: "482913", createdAt: now(),
   },
   {
     id: "seed_books", donorId: "seed_donor2", donorName: "Tunde B.",
@@ -21,7 +21,7 @@ const seedListings: Listing[] = [
     category: "Books", condition: "Good", location: "Yaba, Lagos",
     originStory: "These books got me through university.",
     photos: [], estimatedValue: 8000, valueCurrency: "NGN",
-    selectionMethod: "manual", status: "available", deliveryCode: "771204", createdAt: now(),
+    needsReview: false, selectionMethod: "manual", status: "available", deliveryCode: "771204", createdAt: now(),
   },
   {
     id: "seed_baby", donorId: "seed_donor3", donorName: "Mrs. Eze",
@@ -30,7 +30,7 @@ const seedListings: Listing[] = [
     category: "Kids & Baby", condition: "Good", location: "Ikeja, Lagos",
     originStory: "My twins outgrew these.",
     photos: [], estimatedValue: 35000, valueCurrency: "NGN",
-    selectionMethod: "manual", status: "available", deliveryCode: "309155", createdAt: now(),
+    needsReview: false, selectionMethod: "manual", status: "available", deliveryCode: "309155", createdAt: now(),
   },
   {
     id: "seed_fridge", donorId: "seed_donor4", donorName: "Emeka N.",
@@ -39,7 +39,7 @@ const seedListings: Listing[] = [
     category: "Electronics", condition: "Good", location: "Surulere, Lagos",
     originStory: "Served my family well for 3 years.",
     photos: [], estimatedValue: 80000, valueCurrency: "NGN",
-    selectionMethod: "fcfs", status: "available", deliveryCode: "192837", createdAt: now(),
+    needsReview: false, selectionMethod: "fcfs", status: "available", deliveryCode: "192837", createdAt: now(),
   },
   {
     id: "seed_clothes", donorId: "seed_donor5", donorName: "Fatima A.",
@@ -48,7 +48,7 @@ const seedListings: Listing[] = [
     category: "Clothes", condition: "Good", location: "Garki, Abuja",
     originStory: "Wardrobe declutter.",
     photos: [], estimatedValue: 12000, valueCurrency: "NGN",
-    selectionMethod: "fcfs", status: "available", deliveryCode: "556677", createdAt: now(),
+    needsReview: false, selectionMethod: "fcfs", status: "available", deliveryCode: "556677", createdAt: now(),
   },
   {
     id: "seed_pots", donorId: "seed_donor6", donorName: "Amaka I.",
@@ -57,7 +57,7 @@ const seedListings: Listing[] = [
     category: "Kitchen", condition: "Fair", location: "Ibadan",
     originStory: "Got a new set as a gift.",
     photos: [], estimatedValue: 15000, valueCurrency: "NGN",
-    selectionMethod: "fcfs", status: "available", deliveryCode: "445566", createdAt: now(),
+    needsReview: false, selectionMethod: "fcfs", status: "available", deliveryCode: "445566", createdAt: now(),
   },
   {
     id: "seed_bag", donorId: "seed_donor7", donorName: "Ngozi K.",
@@ -66,7 +66,7 @@ const seedListings: Listing[] = [
     category: "Shoes & Bags", condition: "Like New", location: "Port Harcourt",
     originStory: "Style change.",
     photos: [], estimatedValue: 20000, valueCurrency: "NGN",
-    selectionMethod: "fcfs", status: "available", deliveryCode: "889900", createdAt: now(),
+    needsReview: false, selectionMethod: "fcfs", status: "available", deliveryCode: "889900", createdAt: now(),
   },
   {
     id: "seed_bike", donorId: "seed_donor8", donorName: "Biodun L.",
@@ -75,7 +75,7 @@ const seedListings: Listing[] = [
     category: "Other", condition: "Good", location: "Lekki Phase 2, Lagos",
     originStory: "My boy learned to ride on this.",
     photos: [], estimatedValue: 18000, valueCurrency: "NGN",
-    selectionMethod: "fcfs", status: "available", deliveryCode: "667788", createdAt: now(),
+    needsReview: false, selectionMethod: "fcfs", status: "available", deliveryCode: "667788", createdAt: now(),
   },
 ];
 

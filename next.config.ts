@@ -4,12 +4,22 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: {
-    // Supabase Storage CDN — where uploaded listing photos live
     remotePatterns: [
       {
+        // Supabase Storage — uploaded listing photos
         protocol: "https",
         hostname: "vvbvsrjfbxwuypahsjwt.supabase.co",
         pathname: "/storage/v1/object/public/**",
+      },
+      {
+        // Cloudinary — popular image CDN
+        protocol: "https",
+        hostname: "res.cloudinary.com",
+      },
+      {
+        // Imgur — common image sharing
+        protocol: "https",
+        hostname: "i.imgur.com",
       },
     ],
     // Sizes served to the browser — covers mobile, tablet, desktop

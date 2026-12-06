@@ -51,7 +51,7 @@ export const api = {
     return req<{ items: Listing[] }>(`/api/listings${s ? `?${s}` : ""}`);
   },
   myListings: () => req<{ items: Listing[] }>("/api/listings?mine=true"),
-  createListing: (p: Omit<Listing, "id" | "donorId" | "status" | "deliveryCode" | "createdAt" | "lockedClaimId" | "lockedByName">) =>
+  createListing: (p: Omit<Listing, "id" | "donorId" | "needsReview" | "status" | "deliveryCode" | "createdAt" | "lockedClaimId" | "lockedByName">) =>
     req<{ item: Listing }>("/api/listings", { method: "POST", body: JSON.stringify(p) }),
   listing: (id: string) => req<{ item: Listing }>(`/api/listings/${id}`),
   claims: (params?: { listingId?: string; recipientId?: string; status?: string }) => {

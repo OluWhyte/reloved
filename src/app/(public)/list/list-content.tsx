@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Turnstile } from "@marsidev/react-turnstile";
 import { useAuth } from "@/lib/auth-api";
 import { api, firstName } from "@/lib/api";
 import {
@@ -91,6 +92,7 @@ export default function ListPage() {
   const [selectionMethod, setSelectionMethod] = useState<SelectionMethod>("fcfs");
   const [photoFiles, setPhotoFiles] = useState<File[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [guestItem, setGuestItem] = useState<Listing | null>(null);
@@ -116,6 +118,23 @@ export default function ListPage() {
 
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
     setErrors({});
+
+    // Verify Turnstile token server-side before doing anything
+    if (!turnstileToken) {
+      setErrors({ general: "Please complete the bot check." });
+      return;
+    }
+    const verifyRes = await fetch("/api/turnstile/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token: turnstileToken }),
+    });
+    if (!verifyRes.ok) {
+      const v = await verifyRes.json();
+      setErrors({ general: v.error ?? "Bot check failed. Please try again." });
+      return;
+    }
+
     setBusy(true);
 
     try {
@@ -370,9 +389,19 @@ export default function ListPage() {
           </Field>
         </Card>
 
-        <Button className="w-full sm:w-auto" type="submit" disabled={busy}>
-          {busy ? "Publishing…" : "Publish listing"}
-        </Button>
+        {/* Turnstile bot check */}
+        <Turnstile
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+          onSuccess={(token) => setTurnstileToken(token)}
+          onExpire={() => setTurnstileToken(null)}
+          onError={() => setTurnstileToken(null)}
+        />
+
+        <div className="flex justify-end">
+          <Button className="w-full sm:w-auto" type="submit" disabled={busy || !turnstileToken}>
+            {busy ? "Publishing…" : "Publish listing"}
+          </Button>
+        </div>
       </form>
 
     </div>
