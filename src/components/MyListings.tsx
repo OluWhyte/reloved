@@ -102,7 +102,7 @@ function ListingItems({ listings, claims, onPick }: {
             )}
             {l.selectionMethod === "fcfs" && listingClaims.length > 0 && !l.lockedClaimId && (
               <p className="text-xs text-stone-400">
-                {listingClaims.length} claim{listingClaims.length !== 1 ? "s" : ""} — FCFS auto-locks on first applicant.
+                {listingClaims.length} claim{listingClaims.length !== 1 ? "s" : ""} — first to apply gets it.
               </p>
             )}
           </div>

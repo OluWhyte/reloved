@@ -23,7 +23,9 @@ export default function SigninPage() {
       <Suspense fallback={null}>
         <SigninNotice />
       </Suspense>
-      <AuthCard mode="signin" />
+      <Suspense fallback={null}>
+        <AuthCard mode="signin" />
+      </Suspense>
     </>
   );
 }

@@ -13,6 +13,7 @@ function VerifyContent() {
   const { refresh } = useAuth();
 
   const [email, setEmail] = useState(params.get("email") ?? "");
+  const redirectTo = params.get("redirect") ?? "/browse";
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
   const [resending, setResending] = useState(false);
@@ -27,7 +28,7 @@ function VerifyContent() {
     try {
       await api.verifyOtp({ email, token: token.trim() });
       await refresh();
-      router.replace("/browse");
+      router.replace(redirectTo);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not verify code.");
     } finally {

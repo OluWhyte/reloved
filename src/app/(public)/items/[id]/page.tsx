@@ -107,7 +107,10 @@ function ItemDetail() {
   if (!item) return <div className="py-16 text-center text-stone-400">Loading…</div>;
 
   const wantThis = async () => {
-    if (!user) { router.push("/signin"); return; }
+    if (!user) {
+      router.push(`/signin?redirect=/items/${item.id}`);
+      return;
+    }
     if (item.donorId === user.id) { setMsg("You can't claim your own listing."); return; }
     if (mine) { setMsg("You already applied. Track it in Dashboard."); return; }
     try {
@@ -142,7 +145,7 @@ function ItemDetail() {
                 <Badge variant={item.status === "available" ? "default" : "dark"}>{item.status.replace("_", " ")}</Badge>
                 <Badge variant="muted">{item.category}</Badge>
                 {item.condition && <Badge variant="muted">{item.condition}</Badge>}
-                <Badge variant="muted">{item.selectionMethod === "fcfs" ? "FCFS auto-lock" : "Manual pick"}</Badge>
+                <Badge variant="muted">{item.selectionMethod === "fcfs" ? "First to claim" : "Donor picks"}</Badge>
               </div>
               <PageHeader title={item.title} />
               <p className="text-sm text-stone-500">{item.location} · by {item.donorName}</p>

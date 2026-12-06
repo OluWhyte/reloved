@@ -1,8 +1,9 @@
 "use client";
+"use client";
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-api";
 import { BRAND_NAME } from "@/lib/brand";
 import { Card, Button, Input, PageHeader } from "@/components/ui";
@@ -26,6 +27,8 @@ function Field({ label, error, children }: {
 export function AuthCard({ mode }: { mode: "signup" | "signin" }) {
   const { signup, signin } = useAuth();
   const router = useRouter();
+  const params = useSearchParams();
+  const redirectTo = params.get("redirect") ?? "/browse";
   const [name, setName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -53,14 +56,14 @@ export function AuthCard({ mode }: { mode: "signup" | "signin" }) {
       if (result.error) { setErrors({ general: result.error }); return; }
       router.push(
         result.needsVerification
-          ? `/verify?email=${encodeURIComponent(email)}`
-          : "/dashboard"
+          ? `/verify?email=${encodeURIComponent(email)}${redirectTo !== "/browse" ? `&redirect=${encodeURIComponent(redirectTo)}` : ""}`
+          : redirectTo
       );
     } else {
       const error = await signin(email, password);
       setBusy(false);
       if (error) { setErrors({ general: error }); return; }
-      router.push("/browse");
+      router.push(redirectTo);
     }
   };
 
