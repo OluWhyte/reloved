@@ -5,8 +5,6 @@ import type { Claim, Listing } from "@/lib/types";
 import { api } from "@/lib/api";
 import { Card, Button, Badge, Textarea, Alert } from "@/components/ui";
 
-// ── Status helpers ────────────────────────────────────────────────────────────
-
 const STATUS_LABEL: Record<string, string> = {
   pending:          "Waiting for donor",
   locked:           "Locked — admin coordinating",
@@ -24,8 +22,6 @@ function statusLabel(c: Claim): string {
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" });
 }
-
-// ── Story form ────────────────────────────────────────────────────────────────
 
 function StoryForm({ claimId, onDone }: { claimId: string; onDone: () => void }) {
   const [note, setNote] = useState("");
@@ -65,30 +61,100 @@ function StoryForm({ claimId, onDone }: { claimId: string; onDone: () => void })
         value={note}
         onChange={(e) => setNote(e.target.value)}
       />
-      <Button size="sm" type="submit" disabled={busy}>
-        {busy ? "Posting…" : "Post story"}
-      </Button>
+      <Button size="sm" type="submit" disabled={busy}>{busy ? "Posting…" : "Post story"}</Button>
     </form>
   );
 }
 
-// ── Main component ────────────────────────────────────────────────────────────
-
-export function ClaimsList({ claims, listings, onPickup, onReceipt }: {
+function ClaimsItems({ claims, listings, onPickup, onReceipt }: {
   claims: Claim[];
   listings: Listing[];
   onPickup: (c: Claim) => void;
   onReceipt: (c: Claim) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [sharingId, setSharingId] = useState<string | null>(null);
-
   const active    = claims.filter((c) => c.status !== "delivered");
   const delivered = claims.filter((c) => c.status === "delivered");
 
+  if (claims.length === 0) {
+    return <p className="text-sm text-stone-400">No claims yet.</p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      {active.map((c) => {
+        const l = listings.find((x) => x.id === c.listingId);
+        return (
+          <div key={c.id} className="rounded-lg border border-stone-200 p-3 text-sm space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <span className="font-bold break-words">{l?.title ?? "Item"}</span>
+              <Badge variant="muted">{c.deliveryMethod}</Badge>
+            </div>
+            <p className="text-xs text-stone-500">{statusLabel(c)}</p>
+            {c.adminNotes && (
+              <div className="rounded-md bg-stone-50 px-3 py-2 text-xs text-stone-600">
+                <span className="font-semibold">Note from admin: </span>{c.adminNotes}
+              </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {c.deliveryMethod === "pickup" && (c.status === "pending" || c.status === "locked") && (
+                <Button size="sm" variant="dark" onClick={() => onPickup(c)}>Confirm pickup</Button>
+              )}
+              {["pickup_confirmed", "in_transit", "locked"].includes(c.status) && (
+                <Button size="sm" onClick={() => onReceipt(c)}>Confirm receipt</Button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+
+      {delivered.length > 0 && (
+        <>
+          <p className="pt-2 text-xs font-bold uppercase tracking-widest text-stone-400">Delivered</p>
+          {delivered.map((c) => {
+            const l = listings.find((x) => x.id === c.listingId);
+            const isSharing = sharingId === c.id;
+            return (
+              <div key={c.id} className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm space-y-2">
+                <div className="flex items-start justify-between gap-2">
+                  <span className="font-bold break-words">{l?.title ?? "Item"}</span>
+                  <Badge variant="default">Delivered ✓</Badge>
+                </div>
+                <p className="text-xs text-stone-500">
+                  {c.arrangedDate ? `Received on ${formatDate(c.arrangedDate)}` : "Received"}
+                </p>
+                {!isSharing && (
+                  <Button size="sm" variant="ghost" onClick={() => setSharingId(c.id)}>
+                    Share thank-you story →
+                  </Button>
+                )}
+                {isSharing && <StoryForm claimId={c.id} onDone={() => setSharingId(null)} />}
+              </div>
+            );
+          })}
+        </>
+      )}
+    </div>
+  );
+}
+
+// bare=true: renders just the list (used inside tab panel)
+// bare=false: wraps in a collapsible Card with count header (used on mobile)
+export function ClaimsList({ claims, listings, onPickup, onReceipt, bare = false }: {
+  claims: Claim[];
+  listings: Listing[];
+  onPickup: (c: Claim) => void;
+  onReceipt: (c: Claim) => void;
+  bare?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  if (bare) {
+    return <ClaimsItems claims={claims} listings={listings} onPickup={onPickup} onReceipt={onReceipt} />;
+  }
+
   return (
     <Card>
-      {/* Summary header — always visible, click to expand */}
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between gap-4 p-5 text-left"
@@ -104,78 +170,9 @@ export function ClaimsList({ claims, listings, onPickup, onReceipt }: {
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
-
-      {/* Detail panel */}
       {open && (
-        <div className="space-y-3 border-t border-stone-100 px-5 pb-5 pt-4">
-          {claims.length === 0 && (
-            <p className="text-sm text-stone-400">No claims yet.</p>
-          )}
-
-          {/* Active claims */}
-          {active.map((c) => {
-            const l = listings.find((x) => x.id === c.listingId);
-            return (
-              <div key={c.id} className="rounded-lg border border-stone-200 p-3 text-sm space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold break-words">{l?.title ?? "Item"}</span>
-                  <Badge variant="muted">{c.deliveryMethod}</Badge>
-                </div>
-
-                <p className="text-xs text-stone-500">{statusLabel(c)}</p>
-
-                {c.adminNotes && (
-                  <div className="rounded-md bg-stone-50 px-3 py-2 text-xs text-stone-600">
-                    <span className="font-semibold">Note from admin: </span>{c.adminNotes}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap gap-2">
-                  {c.deliveryMethod === "pickup" && (c.status === "pending" || c.status === "locked") && (
-                    <Button size="sm" variant="dark" onClick={() => onPickup(c)}>Confirm pickup</Button>
-                  )}
-                  {["pickup_confirmed", "in_transit", "locked"].includes(c.status) && (
-                    <Button size="sm" onClick={() => onReceipt(c)}>Confirm receipt</Button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-
-          {/* Delivered claims */}
-          {delivered.length > 0 && (
-            <>
-              <p className="pt-2 text-xs font-bold uppercase tracking-widest text-stone-400">
-                Delivered
-              </p>
-              {delivered.map((c) => {
-                const l = listings.find((x) => x.id === c.listingId);
-                const isSharing = sharingId === c.id;
-                return (
-                  <div
-                    key={c.id}
-                    className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm space-y-2"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-bold break-words">{l?.title ?? "Item"}</span>
-                      <Badge variant="default">Delivered ✓</Badge>
-                    </div>
-                    <p className="text-xs text-stone-500">
-                      {c.arrangedDate ? `Received on ${formatDate(c.arrangedDate)}` : "Received"}
-                    </p>
-                    {!isSharing && (
-                      <Button size="sm" variant="ghost" onClick={() => setSharingId(c.id)}>
-                        Share thank-you story →
-                      </Button>
-                    )}
-                    {isSharing && (
-                      <StoryForm claimId={c.id} onDone={() => setSharingId(null)} />
-                    )}
-                  </div>
-                );
-              })}
-            </>
-          )}
+        <div className="border-t border-stone-100 px-5 pb-5 pt-4">
+          <ClaimsItems claims={claims} listings={listings} onPickup={onPickup} onReceipt={onReceipt} />
         </div>
       )}
     </Card>

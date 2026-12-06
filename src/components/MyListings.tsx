@@ -32,21 +32,102 @@ function formatDate(iso: string) {
   });
 }
 
-export function MyListings({ listings, claims, onPick }: {
+function ListingItems({ listings, claims, onPick }: {
   listings: Listing[];
   claims: Claim[];
   onPick: () => void;
 }) {
-  const [open, setOpen] = useState(false);
-
   const pick = async (claimId: string) => {
     try { await api.claimAction(claimId, "choose"); } catch { /* ignore */ }
     onPick();
   };
 
+  if (listings.length === 0) {
+    return (
+      <p className="text-sm text-stone-400">
+        Nothing listed yet.{" "}
+        <Link href="/list" className="font-semibold text-stone-900 underline">
+          List your first item →
+        </Link>
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {listings.map((l) => {
+        const listingClaims = claims.filter((c) => c.listingId === l.id);
+        const chosenClaim   = listingClaims.find((c) => c.id === l.lockedClaimId);
+        const pendingClaims = listingClaims.filter(
+          (c) => c.status === "pending" && c.id !== l.lockedClaimId
+        );
+
+        return (
+          <div key={l.id} className="rounded-lg border border-stone-200 p-3 text-sm space-y-2">
+            <div className="flex items-center gap-2 flex-wrap">
+              <Link className="font-bold underline break-words hover:text-stone-600" href={`/items/${l.id}`}>
+                {l.title}
+              </Link>
+              <Badge variant={STATUS_VARIANT[l.status] ?? "muted"}>
+                {l.status.replace("_", " ")}
+              </Badge>
+            </div>
+            <p className="text-xs text-stone-400">
+              Delivery code: <span className="font-mono font-semibold">{l.deliveryCode}</span>
+            </p>
+            {chosenClaim && (
+              <div className="rounded-lg bg-stone-900 px-3 py-2 text-xs text-white space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{chosenClaim.recipientName}</span>
+                  <span className="opacity-70">{claimStatusLabel(chosenClaim)}</span>
+                </div>
+                <div className="opacity-60">{chosenClaim.deliveryMethod}</div>
+                {chosenClaim.adminNotes && <div className="opacity-80 italic">{chosenClaim.adminNotes}</div>}
+              </div>
+            )}
+            {!l.lockedClaimId && l.selectionMethod === "manual" && pendingClaims.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-stone-500">
+                  {pendingClaims.length} applicant{pendingClaims.length !== 1 ? "s" : ""}
+                </p>
+                {pendingClaims.map((c) => (
+                  <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-stone-50 px-3 py-2">
+                    <span className="min-w-0 break-words text-xs text-stone-700">
+                      {c.recipientName} · {c.deliveryMethod}
+                    </span>
+                    <Button size="sm" onClick={() => pick(c.id)}>Choose</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {l.selectionMethod === "fcfs" && listingClaims.length > 0 && !l.lockedClaimId && (
+              <p className="text-xs text-stone-400">
+                {listingClaims.length} claim{listingClaims.length !== 1 ? "s" : ""} — FCFS auto-locks on first applicant.
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// bare=true: renders just the list (used inside the tab panel which is already a card)
+// bare=false: wraps in a collapsible Card with count header (used on mobile)
+export function MyListings({ listings, claims, onPick, bare = false }: {
+  listings: Listing[];
+  claims: Claim[];
+  onPick: () => void;
+  bare?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  if (bare) {
+    return <ListingItems listings={listings} claims={claims} onPick={onPick} />;
+  }
+
   return (
     <Card>
-      {/* Summary header — always visible, click to expand */}
       <button
         onClick={() => setOpen((v) => !v)}
         className="flex w-full items-center justify-between gap-4 p-5 text-left"
@@ -62,84 +143,9 @@ export function MyListings({ listings, claims, onPick }: {
           <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
         </svg>
       </button>
-
-      {/* Detail panel */}
       {open && (
-        <div className="space-y-3 border-t border-stone-100 px-5 pb-5 pt-4">
-          {listings.length === 0 && (
-            <p className="text-sm text-stone-400">
-              Nothing listed yet.{" "}
-              <Link href="/list" className="font-semibold text-stone-900 underline">
-                List your first item →
-              </Link>
-            </p>
-          )}
-
-          {listings.map((l) => {
-            const listingClaims = claims.filter((c) => c.listingId === l.id);
-            const chosenClaim   = listingClaims.find((c) => c.id === l.lockedClaimId);
-            const pendingClaims = listingClaims.filter(
-              (c) => c.status === "pending" && c.id !== l.lockedClaimId
-            );
-
-            return (
-              <div key={l.id} className="rounded-lg border border-stone-200 p-3 text-sm space-y-2">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Link
-                    className="font-bold underline break-words hover:text-stone-600"
-                    href={`/items/${l.id}`}
-                  >
-                    {l.title}
-                  </Link>
-                  <Badge variant={STATUS_VARIANT[l.status] ?? "muted"}>
-                    {l.status.replace("_", " ")}
-                  </Badge>
-                </div>
-
-                <p className="text-xs text-stone-400">
-                  Delivery code: <span className="font-mono font-semibold">{l.deliveryCode}</span>
-                </p>
-
-                {chosenClaim && (
-                  <div className="rounded-lg bg-stone-900 px-3 py-2 text-xs text-white space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold">{chosenClaim.recipientName}</span>
-                      <span className="opacity-70">{claimStatusLabel(chosenClaim)}</span>
-                    </div>
-                    <div className="opacity-60">{chosenClaim.deliveryMethod}</div>
-                    {chosenClaim.adminNotes && (
-                      <div className="opacity-80 italic">{chosenClaim.adminNotes}</div>
-                    )}
-                  </div>
-                )}
-
-                {!l.lockedClaimId && l.selectionMethod === "manual" && pendingClaims.length > 0 && (
-                  <div className="space-y-1">
-                    <p className="text-xs font-semibold text-stone-500">
-                      {pendingClaims.length} applicant{pendingClaims.length !== 1 ? "s" : ""}
-                    </p>
-                    {pendingClaims.map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-stone-50 px-3 py-2"
-                      >
-                        <span className="min-w-0 break-words text-xs text-stone-700">
-                          {c.recipientName} · {c.deliveryMethod}
-                        </span>
-                        <Button size="sm" onClick={() => pick(c.id)}>Choose</Button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {l.selectionMethod === "fcfs" && listingClaims.length > 0 && !l.lockedClaimId && (
-                  <p className="text-xs text-stone-400">
-                    {listingClaims.length} claim{listingClaims.length !== 1 ? "s" : ""} — FCFS auto-locks on first applicant.
-                  </p>
-                )}
-              </div>
-            );
-          })}
+        <div className="border-t border-stone-100 px-5 pb-5 pt-4">
+          <ListingItems listings={listings} claims={claims} onPick={onPick} />
         </div>
       )}
     </Card>
