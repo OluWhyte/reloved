@@ -108,32 +108,31 @@ export default function BrowsePage() {
           </div>
 
           {/* Grid */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {filtered.map((i) => (
               <a key={i.id} href={`/items/${i.id}`}>
                 <Card className="h-full overflow-hidden transition-shadow hover:shadow-md">
-                  <div className="relative h-44 overflow-hidden bg-gradient-to-br from-stone-100 to-stone-200">
+                  <div className="relative h-40 overflow-hidden bg-gradient-to-br from-stone-100 to-stone-200 sm:h-48">
                     {i.photos[0] ? (
                       <Image
                         src={i.photos[0]}
                         alt={i.title}
                         fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+                        sizes="(max-width: 640px) 50vw, (max-width: 1280px) 50vw, 33vw"
                         className="object-cover"
                         loading="lazy"
                       />
                     ) : (
-                      <div className="grid h-full place-items-center text-5xl">📦</div>
+                      <div className="grid h-full place-items-center text-4xl">📦</div>
                     )}
                   </div>
-                  <div className="space-y-2 p-4">
-                    <div className="flex flex-wrap gap-1.5">
-                      <Badge variant="muted">{i.category}</Badge>
-                      {i.condition && <Badge variant="muted">{i.condition}</Badge>}
+                  <div className="space-y-1.5 p-3">
+                    <div className="flex flex-wrap gap-1">
+                      <Badge variant="muted" className="text-[10px]">{i.category}</Badge>
+                      {i.condition && <Badge variant="muted" className="text-[10px]">{i.condition}</Badge>}
                     </div>
-                    <h3 className="break-words font-bold leading-snug">{i.title}</h3>
-                    <p className="break-words text-xs text-stone-500">{i.location} · by {i.donorName}</p>
-                    <p className="line-clamp-2 break-words text-sm text-stone-600">{i.description}</p>
+                    <h3 className="break-words text-sm font-bold leading-snug line-clamp-2">{i.title}</h3>
+                    <p className="break-words text-[11px] text-stone-500 line-clamp-1">{i.location} · {i.donorName}</p>
                   </div>
                 </Card>
               </a>
