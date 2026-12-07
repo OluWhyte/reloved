@@ -103,7 +103,7 @@ export default function BrowsePage() {
           </div>
 
           {/* Grid */}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filtered.map((i) => (
               <a key={i.id} href={`/items/${i.id}`}>
                 <Card className="h-full overflow-hidden transition-shadow hover:shadow-md">
@@ -122,12 +122,11 @@ export default function BrowsePage() {
                     )}
                   </div>
                   <div className="space-y-1.5 p-3">
-                    <div className="flex flex-wrap gap-1">
-                      <Badge variant="muted" className="text-[10px]">{i.category}</Badge>
-                      {i.condition && <Badge variant="muted" className="text-[10px]">{i.condition}</Badge>}
-                    </div>
                     <h3 className="break-words text-sm font-bold leading-snug line-clamp-2">{i.title}</h3>
-                    <p className="break-words text-[11px] text-stone-500 line-clamp-1">{i.location} · {i.donorName}</p>
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-[11px] text-stone-500">{i.location}</p>
+                      <span className="shrink-0 text-[11px] text-stone-400">{i.condition}</span>
+                    </div>
                   </div>
                 </Card>
               </a>

@@ -56,19 +56,19 @@ function ClaimAction({ item, method, setMethod, msg, onClaim }: {
             }`}
           >
             <div className="font-bold">
-              {m === "pickup" ? "Self-Pickup — Free" : "Courier — Coming soon"}
+              {m === "pickup" ? "Self-Pickup — Free" : "Paid Delivery — Coming soon"}
             </div>
             <div className="text-stone-500 text-xs mt-0.5">
               {m === "pickup"
                 ? "You arrange collection from the donor directly."
-                : "We'll get a live courier quote once this feature is ready."}
+                : "We'll arrange paid delivery once this feature is ready."}
             </div>
           </button>
         ))}
       </div>
       {method === "courier" && (
         <p className="text-xs text-stone-400">
-          Courier coming soon — select self-pickup to claim now.
+          Paid delivery coming soon — select self-pickup to claim now.
         </p>
       )}
       <Button
@@ -140,7 +140,7 @@ function ItemDetail() {
       setMsg(claim.status === "locked"
         ? "Locked for you. Track it in your Dashboard."
         : method === "courier"
-          ? "Applied. Admin will be in touch to arrange courier once you're selected."
+          ? "Applied. Admin will be in touch to arrange delivery once you're selected."
           : "Applied. Donor reviews picks — check your Dashboard for updates.");
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Could not apply. Try again.");

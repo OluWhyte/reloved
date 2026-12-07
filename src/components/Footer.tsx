@@ -45,7 +45,7 @@ function FooterInner() {
 
         <div className="mt-10 flex flex-col gap-2 border-t border-stone-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-stone-400">© 2026 {BRAND_NAME}. Zero delivery cost to donors.</p>
-          <p className="text-xs text-stone-400">Recipients cover courier or pick up free at Safe Spots.</p>
+          <p className="text-xs text-stone-400">Recipients cover paid delivery or pick up free at Safe Spots.</p>
         </div>
       </div>
     </footer>
