@@ -129,7 +129,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     <input
       ref={ref}
       className={cn(
-        "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900",
+        "w-full rounded-none border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900",
         className
       )}
       {...props}
@@ -149,7 +149,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     <textarea
       ref={ref}
       className={cn(
-        "w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900",
+        "w-full rounded-none border border-stone-300 bg-white px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900",
         className
       )}
       {...props}
@@ -169,7 +169,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
     <div className={cn("relative", className)}>
       <select
         ref={ref}
-        className="w-full appearance-none rounded-lg border border-stone-300 bg-white px-3 py-2 pr-8 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900"
+        className="w-full appearance-none rounded-none border border-stone-300 bg-white px-3 py-2 pr-8 text-sm text-stone-900 focus:border-stone-900 focus:outline-none focus:ring-1 focus:ring-stone-900"
         {...props}
       />
       <div className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center">
@@ -195,7 +195,7 @@ export function Alert({ variant = "error", children }: AlertProps) {
   return (
     <div
       className={cn(
-        "rounded-lg px-3 py-2 text-sm font-medium",
+        "rounded-none px-3 py-2 text-sm font-medium",
         variant === "error" ? "bg-stone-900 text-white" : "bg-stone-100 text-stone-800"
       )}
     >

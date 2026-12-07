@@ -56,7 +56,7 @@ function GuestSuccess({ item }: { item: Listing }) {
         <p className="break-words text-sm text-stone-600">
           Recipients can now claim <b>{item.title}</b>. Keep this delivery code safe — the courier needs it at handover:
         </p>
-        <div className="rounded-lg bg-stone-900 px-4 py-3 text-lg font-black tracking-widest text-white">
+        <div className="rounded-none bg-stone-900 px-4 py-3 text-lg font-black tracking-widest text-white">
           {item.deliveryCode}
         </div>
         <div className="flex flex-wrap justify-center gap-2">
@@ -253,7 +253,7 @@ export default function ListPage() {
           </Field>
 
           <Field label="Estimated value" required error={errors.estimatedValue}>
-            <div className="flex overflow-hidden rounded-lg border border-stone-300 focus-within:border-stone-900 focus-within:ring-1 focus-within:ring-stone-900">
+            <div className="flex overflow-hidden rounded-none border border-stone-300 focus-within:border-stone-900 focus-within:ring-1 focus-within:ring-stone-900">
               <select
                 value={valueCurrency}
                 onChange={(e) => setValueCurrency(e.target.value as CurrencyCode)}
@@ -279,7 +279,7 @@ export default function ListPage() {
               {/* Previews + add button in one row */}
               <div className="flex flex-wrap gap-2">
                 {photoPreviews.map((src, i) => (
-                  <div key={i} className="relative h-20 w-20 overflow-hidden rounded-lg border border-stone-200">
+                  <div key={i} className="relative h-20 w-20 overflow-hidden rounded-none border border-stone-200">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={src} alt="" className="h-full w-full object-cover" />
                     <button
@@ -298,7 +298,7 @@ export default function ListPage() {
 
                 {/* Add button — same size as previews */}
                 {photoFiles.length < 5 && (
-                  <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-stone-300 text-stone-400 hover:border-stone-500 hover:text-stone-600 transition-colors">
+                  <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-none border border-dashed border-stone-300 text-stone-400 hover:border-stone-500 hover:text-stone-600 transition-colors">
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                     </svg>
@@ -363,7 +363,7 @@ export default function ListPage() {
                     key={m}
                     type="button"
                     onClick={() => { if (!locked) setSelectionMethod(m); }}
-                    className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors ${locked ? "group cursor-not-allowed opacity-50" : "hover:bg-stone-50"}`}
+                    className={`flex items-center gap-2 rounded-none px-2 py-2 text-sm transition-colors ${locked ? "group cursor-not-allowed opacity-50" : "hover:bg-stone-50"}`}
                   >
                     <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${
                       selectionMethod === m ? "border-stone-900 bg-stone-900" : "border-stone-300"
