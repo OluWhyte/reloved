@@ -156,14 +156,26 @@ function ItemDetail() {
           <Card className="overflow-hidden">
             <PhotoGallery photos={item.photos} title={item.title} />
             <div className="space-y-3 p-5 sm:p-6">
+              {/* Badges row */}
               <div className="flex flex-wrap gap-1.5">
-                <Badge variant={item.status === "available" ? "default" : "dark"}>{item.status.replace("_", " ")}</Badge>
-                <Badge variant="muted">{item.category}</Badge>
-                {item.condition && <Badge variant="muted">{item.condition}</Badge>}
-                <Badge variant="muted">{item.selectionMethod === "fcfs" ? "First to claim" : "Donor picks"}</Badge>
+                {item.status !== "available" && (
+                  <Badge variant="dark">{item.status.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())}</Badge>
+                )}
+                <Badge variant="muted">
+                  {item.selectionMethod === "fcfs" ? "The first person to claim this item gets it" : "The donor will choose who receives this item"}
+                </Badge>
               </div>
+
               <PageHeader title={item.title} />
-              <p className="text-sm text-stone-500">{item.location} · by {item.donorName}</p>
+
+              {/* Location + condition on same line, condition pinned right */}
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-sm text-stone-500">{item.location}</p>
+                {item.condition && <span className="shrink-0 text-sm text-stone-400">{item.condition}</span>}
+              </div>
+
+              <p className="text-xs text-stone-400">Listed by {item.donorName}</p>
+
               <p className="text-stone-700">{item.description}</p>
               {item.originStory && (
                 <div className="rounded-lg bg-stone-50 p-4 text-sm">
