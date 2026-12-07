@@ -61,11 +61,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
     await supabase
       .from("claims")
-      .update({ status: "locked", is_chosen: true })
+      .update({ status: "locked", is_chosen: true, locked_at: new Date().toISOString() })
       .eq("id", id);
     await supabase
       .from("listings")
-      .update({ status: "locked", locked_claim_id: id, locked_by_name: claim.recipient_name })
+      .update({ status: "locked", locked_claim_id: id, locked_by_name: claim.recipient_name, locked_at: new Date().toISOString() })
       .eq("id", claim.listing_id);
 
   } else if (action === "pay") {
@@ -116,7 +116,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     // If a double-submit races through, the second update matches 0 rows and is a no-op.
     const { data: updatedRows } = await supabase
       .from("claims")
-      .update({ status: "delivered" })
+      .update({ status: "delivered", delivered_at: new Date().toISOString() })
       .eq("id", id)
       .in("status", ["paid", "pickup_confirmed", "in_transit", "locked"])
       .select("id");
@@ -130,7 +130,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
     await supabase
       .from("listings")
-      .update({ status: "delivered" })
+      .update({ status: "delivered", delivered_at: new Date().toISOString() })
       .eq("id", claim.listing_id);
 
     // Atomic karma increment — no read needed, avoids double-increment race.

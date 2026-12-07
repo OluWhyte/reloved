@@ -104,6 +104,7 @@ export async function POST(req: Request) {
       distance_km: 0,
       status: isFirstComeFirstServed ? "locked" : "pending",
       is_chosen: isFirstComeFirstServed,
+      locked_at: isFirstComeFirstServed ? new Date().toISOString() : null,
     })
     .select()
     .single();
@@ -120,6 +121,7 @@ export async function POST(req: Request) {
         status: "locked",
         locked_claim_id: claim.id,
         locked_by_name: recipientName,
+        locked_at: new Date().toISOString(),
       })
       .eq("id", d.listingId);
   }

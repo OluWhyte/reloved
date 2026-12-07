@@ -36,13 +36,20 @@ export async function PATCH(
 
   // If marking as delivered
   if (markDelivered) {
+    const now = new Date().toISOString();
     const { error: deliveredErr } = await supabase
       .from("claims")
-      .update({ status: "delivered" })
+      .update({ status: "delivered", delivered_at: now })
       .eq("id", id);
 
     if (deliveredErr) {
       return NextResponse.json({ error: deliveredErr.message }, { status: 500 });
+    }
+
+    // Also stamp the listing
+    const { data: cl } = await supabase.from("claims").select("listing_id").eq("id", id).single();
+    if (cl) {
+      await supabase.from("listings").update({ status: "delivered", delivered_at: now }).eq("id", cl.listing_id);
     }
 
     return NextResponse.json({ ok: true, message: "Marked as delivered" });
@@ -63,16 +70,16 @@ export async function PATCH(
     // Update claim status to a cancelled/released state
     await supabase
       .from("claims")
-      .update({ status: "pending", is_chosen: false })
+      .update({ status: "pending", is_chosen: false, released_at: new Date().toISOString() })
       .eq("id", id);
 
-    // Unlock the listing
     await supabase
       .from("listings")
       .update({
         status: "available",
         locked_claim_id: null,
         locked_by_name: null,
+        locked_at: null,
       })
       .eq("id", claim.listing_id);
 

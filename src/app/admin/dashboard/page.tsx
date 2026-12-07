@@ -63,12 +63,13 @@ function DashboardContent() {
               </Card>
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
             {[
               { label: "Listings",  value: stats.listings },
               { label: "Claims",    value: stats.claims },
               { label: "Delivered", value: stats.delivered },
               { label: "Stories",   value: stats.stories },
+              { label: "Users",     value: stats.users },
             ].map(({ label, value }) => (
               <Card key={label} className="p-5 text-center">
                 <div className="text-3xl font-black text-stone-900">{value}</div>
@@ -76,7 +77,6 @@ function DashboardContent() {
               </Card>
             ))}
           </div>
-          <p className="text-xs text-stone-400">{stats.users} registered user{stats.users !== 1 ? "s" : ""}</p>
 
           {/* Estimated value breakdown */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
