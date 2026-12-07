@@ -20,7 +20,7 @@ export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> }
 ) {
-  const admin = requireAdmin(req);
+  const admin = await requireAdmin();
   if (!admin.ok) return admin.response;
   const { supabase } = admin;
 

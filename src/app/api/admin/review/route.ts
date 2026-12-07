@@ -9,7 +9,7 @@ import { requireAdmin } from "@/lib/admin-auth";
  * Approve (needs_review = false) or remove (delete) a listing.
  */
 export async function GET(req: NextRequest) {
-  const admin = requireAdmin(req);
+  const admin = await requireAdmin();
   if (!admin.ok) return admin.response;
   const { supabase } = admin;
 
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function PATCH(req: NextRequest) {
-  const admin = requireAdmin(req);
+  const admin = await requireAdmin();
   if (!admin.ok) return admin.response;
   const { supabase } = admin;
 

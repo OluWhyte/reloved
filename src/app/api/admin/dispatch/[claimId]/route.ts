@@ -11,7 +11,7 @@ export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ claimId: string }> }
 ) {
-  const admin = requireAdmin(req);
+  const admin = await requireAdmin();
   if (!admin.ok) return admin.response;
   const { supabase } = admin;
 

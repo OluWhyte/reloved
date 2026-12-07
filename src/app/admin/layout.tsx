@@ -51,8 +51,8 @@ function Sidebar({ onClose }: { onClose?: () => void }) {
   const router = useRouter();
 
   function signOut() {
-    localStorage.removeItem(TOKEN_KEY);
-    router.push("/admin/login");
+    fetch("/api/auth/signout", { method: "POST", credentials: "include" })
+      .finally(() => router.push("/admin/login"));
   }
 
   return (

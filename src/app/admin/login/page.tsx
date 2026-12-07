@@ -2,16 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card } from "@/components/ui";
-import { Button } from "@/components/ui";
-import { Input } from "@/components/ui";
-import { Alert } from "@/components/ui";
-import { PageHeader } from "@/components/ui";
-
-const TOKEN_KEY = "reloved.admin.token";
+import { Card, Button, Input, Alert, PageHeader } from "@/components/ui";
+import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth-api";
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const { refresh } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -23,20 +20,23 @@ export default function AdminLoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch("/api/admin/auth", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
+      // Sign in via the regular auth flow (sets HttpOnly cookie)
+      const err = await api.signin({ email, password })
+        .then(() => null)
+        .catch((e: Error) => e.message);
 
-      const data = await res.json();
+      if (err) { setError(err); return; }
+
+      // Refresh auth context then check admin role via the stats endpoint
+      await refresh();
+      const res = await fetch("/api/admin/stats", { credentials: "include" });
 
       if (!res.ok) {
-        setError(data.error ?? "Invalid credentials");
+        setError("Your account does not have admin access.");
+        await api.signout();
         return;
       }
 
-      localStorage.setItem(TOKEN_KEY, data.token);
       router.push("/admin/dashboard");
     } catch {
       setError("Something went wrong. Please try again.");
@@ -53,39 +53,19 @@ export default function AdminLoginPage() {
           subtitle="Sign in to the Reloved admin panel"
           className="text-center [&>h1]:text-center [&>p]:text-center"
         />
-
         <Card className="p-6">
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-stone-600 uppercase tracking-wide">
-                Email
-              </label>
-              <Input
-                type="email"
-                placeholder="admin@reloved.ng"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-              />
+              <label className="text-xs font-semibold uppercase tracking-wide text-stone-600">Email</label>
+              <Input type="email" placeholder="you@example.com" value={email}
+                onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
             </div>
-
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-stone-600 uppercase tracking-wide">
-                Password
-              </label>
-              <Input
-                type="password"
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-              />
+              <label className="text-xs font-semibold uppercase tracking-wide text-stone-600">Password</label>
+              <Input type="password" placeholder="••••••••" value={password}
+                onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
             </div>
-
             {error && <Alert variant="error">{error}</Alert>}
-
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Signing in…" : "Sign in"}
             </Button>
