@@ -402,6 +402,10 @@ export default function ListPage() {
           />
         )}
 
+        <p className="text-xs text-stone-400 pt-2">
+          Please only list an item if you genuinely intend to give it away for free. Reloved is a gifting platform — no sales, no exchanges, no hidden charges to recipients.
+        </p>
+
         <div className="flex justify-end">
           <Button className="w-full sm:w-auto" type="submit" disabled={busy || (!!process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !turnstileToken)}>
             {busy ? "Publishing…" : "Publish listing"}
