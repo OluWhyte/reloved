@@ -154,27 +154,27 @@ function ClaimsContent() {
         subtitle="Coordinate handovers between donors and recipients"
       />
 
-      {/* Filter tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { key: "all", label: "All", count: claims.length },
-          { key: "new", label: "New", count: newClaims.length },
-          { key: "arranged", label: "Arranged", count: arrangedClaims.length },
-          { key: "overdue", label: "Overdue", count: overdueClaims.length },
-          { key: "completed", label: "Completed", count: completedClaims.length },
-        ].map(({ key, label, count }) => (
+      {/* Filter dropdown */}
+      <div className="flex items-center gap-3">
+        <select
+          value={filter}
+          onChange={(e) => setFilter(e.target.value as typeof filter)}
+          className="rounded-none border border-stone-300 bg-white px-3 py-2 text-sm font-semibold text-stone-700 focus:border-stone-900 focus:outline-none"
+        >
+          <option value="all">All ({claims.length})</option>
+          <option value="new">New ({newClaims.length})</option>
+          <option value="arranged">Arranged ({arrangedClaims.length})</option>
+          <option value="overdue">Overdue ({overdueClaims.length})</option>
+          <option value="completed">Completed ({completedClaims.length})</option>
+        </select>
+        {filter !== "all" && (
           <button
-            key={key}
-            onClick={() => setFilter(key as typeof filter)}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
-              filter === key
-                ? "bg-stone-900 text-white"
-                : "bg-white border border-stone-200 text-stone-700 hover:bg-stone-50"
-            }`}
+            onClick={() => setFilter("all")}
+            className="text-xs text-stone-400 underline hover:text-stone-700"
           >
-            {label} <span className="text-xs opacity-75">({count})</span>
+            Clear
           </button>
-        ))}
+        )}
       </div>
 
       {/* Claims list */}
