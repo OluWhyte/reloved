@@ -65,7 +65,7 @@ function ListingItems({ listings, claims, onPick }: {
         return (
           <div key={l.id} className="rounded-lg border border-stone-200 p-3 text-sm space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
-              <Link className="font-bold underline break-words hover:text-stone-600" href={`/items/${l.id}`}>
+              <Link className="font-bold underline break-words hover:text-stone-600" href={`/dashboard/listings/${l.id}`}>
                 {l.title}
               </Link>
               <Badge variant={STATUS_VARIANT[l.status] ?? "muted"}>

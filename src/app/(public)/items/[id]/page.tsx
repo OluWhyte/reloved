@@ -21,7 +21,7 @@ export default function ItemPage() {
 function DonorPanel({ listingId, claimCount }: { listingId: string; claimCount: number }) {
   return (
     <div className="space-y-3">
-      <div className="rounded-md bg-stone-50 px-4 py-3 text-sm text-stone-600">
+      <div className="rounded-none bg-stone-50 px-4 py-3 text-sm text-stone-600">
         <p className="font-semibold text-stone-900">Your listing</p>
         <p className="mt-0.5 text-xs">
           {claimCount === 0
@@ -29,8 +29,8 @@ function DonorPanel({ listingId, claimCount }: { listingId: string; claimCount: 
             : `${claimCount} claim${claimCount !== 1 ? "s" : ""} so far.`}
         </p>
       </div>
-      <LinkButton href="/dashboard" className="w-full">
-        View claims in Dashboard
+      <LinkButton href={`/dashboard/listings/${listingId}`} className="w-full">
+        {claimCount > 0 ? "View claim details" : "View listing"}
       </LinkButton>
     </div>
   );
@@ -46,7 +46,7 @@ function ClaimAction({ item, method, setMethod, msg, onClaim }: {
   return (
     <div className="space-y-3">
       {msg && <Alert variant="info">{msg}</Alert>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col gap-2">
         {(["pickup", "courier"] as const).map((m) => (
           <button
             key={m}
@@ -55,11 +55,13 @@ function ClaimAction({ item, method, setMethod, msg, onClaim }: {
               method === m ? "border-stone-900 bg-stone-50" : "border-stone-200 hover:border-stone-400"
             }`}
           >
-            <div className="font-bold text-xs">
-              {m === "pickup" ? "Self-Pickup" : "Paid Delivery"}
+            <div className="font-bold">
+              {m === "pickup" ? "Self-Pickup — Free" : "Paid Delivery — Coming soon"}
             </div>
-            <div className="text-stone-500 text-[11px] mt-0.5">
-              {m === "pickup" ? "Free" : "Coming soon"}
+            <div className="text-stone-500 text-xs mt-0.5">
+              {m === "pickup"
+                ? "You arrange collection from the donor directly."
+                : "We'll arrange paid delivery once this feature is ready."}
             </div>
           </button>
         ))}
@@ -118,6 +120,27 @@ function ItemDetail() {
     </div>
   );
   if (!item) return <div className="py-16 text-center text-stone-400">Loading…</div>;
+
+  // Non-available item — show notice to public (donor can still see their own item)
+  if (item.status !== "available" && !(user && item.donorId === user.id)) {
+    const isDelivered = item.status === "delivered";
+    return (
+      <div className="py-24 text-center space-y-4">
+        <div className="text-5xl">{isDelivered ? "✓" : "🔒"}</div>
+        <h2 className="text-xl font-black text-stone-900">
+          {isDelivered ? "This item is no longer available" : "This item has been claimed"}
+        </h2>
+        <p className="text-sm text-stone-500">
+          {isDelivered
+            ? "It has already been delivered to its new owner."
+            : "Someone got here first. Check back — admin may release it if the claim falls through."}
+        </p>
+        <Link href="/browse" className="inline-block text-sm font-semibold text-stone-900 underline">
+          Browse other items →
+        </Link>
+      </div>
+    );
+  }
 
   const wantThis = async () => {
     if (!user) {
