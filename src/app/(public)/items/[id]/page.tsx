@@ -46,22 +46,20 @@ function ClaimAction({ item, method, setMethod, msg, onClaim }: {
   return (
     <div className="space-y-3">
       {msg && <Alert variant="info">{msg}</Alert>}
-      <div className="grid gap-2">
+      <div className="grid grid-cols-2 gap-2">
         {(["pickup", "courier"] as const).map((m) => (
           <button
             key={m}
             onClick={() => setMethod(m)}
-            className={`rounded-lg border p-3 text-left text-sm transition-colors ${
+            className={`rounded-none border p-3 text-left text-sm transition-colors ${
               method === m ? "border-stone-900 bg-stone-50" : "border-stone-200 hover:border-stone-400"
             }`}
           >
-            <div className="font-bold">
-              {m === "pickup" ? "Self-Pickup — Free" : "Paid Delivery — Coming soon"}
+            <div className="font-bold text-xs">
+              {m === "pickup" ? "Self-Pickup" : "Paid Delivery"}
             </div>
-            <div className="text-stone-500 text-xs mt-0.5">
-              {m === "pickup"
-                ? "You arrange collection from the donor directly."
-                : "We'll arrange paid delivery once this feature is ready."}
+            <div className="text-stone-500 text-[11px] mt-0.5">
+              {m === "pickup" ? "Free" : "Coming soon"}
             </div>
           </button>
         ))}
@@ -149,10 +147,10 @@ function ItemDetail() {
 
   return (
     <div className="py-6">
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-3">
 
         {/* Item detail */}
-        <div className="space-y-4 lg:col-span-2">
+        <div className="space-y-4 md:col-span-2">
           <Card className="overflow-hidden">
             <PhotoGallery photos={item.photos} title={item.title} />
             <div className="space-y-3 p-5 sm:p-6">
@@ -188,7 +186,7 @@ function ItemDetail() {
               )}
 
               {/* Claim action — inline on mobile, hidden on desktop (shown in sidebar) */}
-              <div className="border-t border-stone-100 pt-4 lg:hidden">
+              <div className="border-t border-stone-100 pt-4 md:hidden">
                 {user && item.donorId === user.id ? (
                   <DonorPanel listingId={item.id} claimCount={claims.length} />
                 ) : (
@@ -206,7 +204,7 @@ function ItemDetail() {
         </div>
 
         {/* Claim sidebar — desktop only */}
-        <div className="hidden lg:block space-y-4">
+        <div className="hidden md:block space-y-4">
           <Card className="space-y-4 p-5">
             {user && item.donorId === user.id ? (
               <DonorPanel listingId={item.id} claimCount={claims.length} />
