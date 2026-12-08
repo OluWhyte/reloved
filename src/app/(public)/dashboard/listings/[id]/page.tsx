@@ -111,6 +111,10 @@ function DonorListingContent() {
     try { await api.claimAction(claimId, "choose"); await reload(); } finally { setPicking(null); }
   };
 
+  // A handover is closed by the recipient (with the handover code this page
+  // shows them) or by an admin from /admin/claims — never by the donor, so
+  // there is no action here. See confirm_receipt in api/claims/[id]/route.ts.
+
   return (
     <div className="max-w-2xl space-y-5 py-6">
 
@@ -165,6 +169,29 @@ function DonorListingContent() {
             <div className="border-t border-stone-100 bg-stone-50 px-5 py-4 space-y-1">
               <p className="text-[11px] font-bold uppercase tracking-widest text-stone-400">Note from admin</p>
               <p className="text-sm text-stone-700">{activeClaim.adminNotes}</p>
+            </div>
+          )}
+          {["locked", "paid", "pickup_confirmed", "in_transit"].includes(activeClaim.status) && (
+            <div className="border-t border-stone-100 bg-stone-50 px-5 py-4 space-y-2">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-stone-400">
+                At the handover
+              </p>
+              {listing.deliveryCode && (
+                <>
+                  <p className="text-sm text-stone-700">
+                    Show this code to {activeClaim.recipientName}. They type it in to confirm
+                    the item changed hands:
+                  </p>
+                  <p className="font-mono text-2xl font-black tracking-[0.3em] text-stone-900">
+                    {listing.deliveryCode}
+                  </p>
+                </>
+              )}
+              <p className="text-xs text-stone-500">
+                The recipient confirms the handover, not you — a donor confirming their own
+                handover is not proof of anything. If they can&rsquo;t, an admin will call you
+                and close the claim for you.
+              </p>
             </div>
           )}
         </Card>

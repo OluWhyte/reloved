@@ -3,7 +3,7 @@
 // Auth is cookie-based (HttpOnly session cookie set by the server).
 // The browser attaches it to every same-origin request automatically —
 // no token handling in JavaScript at all.
-import type { Claim, Listing, ThankStory } from "./types";
+import type { Claim, ClaimStatus, GuestSubmissionStatus, Listing, ThankStory } from "./types";
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -51,30 +51,43 @@ export const api = {
     return req<{ items: Listing[] }>(`/api/listings${s ? `?${s}` : ""}`);
   },
   myListings: () => req<{ items: Listing[] }>("/api/listings?mine=true"),
-  createListing: (p: Omit<Listing, "id" | "donorId" | "needsReview" | "status" | "deliveryCode" | "createdAt" | "lockedClaimId" | "lockedByName">) =>
+  /**
+   * Create a listing. Guests (no session) must also send the Turnstile token
+   * they solved — the server verifies it and never trusts the client's word.
+   */
+  createListing: (p: Omit<Listing, "id" | "donorId" | "needsReview" | "status" | "deliveryCode" | "createdAt" | "lockedClaimId" | "lockedByName"> & { turnstileToken?: string }) =>
     req<{ item: Listing }>("/api/listings", { method: "POST", body: JSON.stringify(p) }),
   listing: (id: string) => req<{ item: Listing }>(`/api/listings/${id}`),
-  claims: (params?: { listingId?: string; recipientId?: string; status?: string }) => {
+  /**
+   * A guest's only way back to a submission they have no account for: the
+   * 6-digit code from the success screen. Returns the outcome, never contact
+   * details — see GuestSubmissionStatus in ./types.
+   */
+  guestSubmission: (code: string) =>
+    req<{ submission: GuestSubmissionStatus }>(`/api/guest/submission?code=${encodeURIComponent(code)}`),
+  claims: (params?: { listingId?: string; status?: string }) => {
     const sp = new URLSearchParams();
     if (params?.listingId) sp.set("listingId", params.listingId);
-    if (params?.recipientId) sp.set("recipientId", params.recipientId);
     if (params?.status) sp.set("status", params.status);
     const s = sp.toString();
     return req<{ claims: Claim[] }>(`/api/claims${s ? `?${s}` : ""}`);
   },
   listingClaims: (listingId: string) =>
     req<{ claims: Claim[] }>(`/api/claims?listingId=${listingId}`),
-  createClaim: (p: { listingId: string; recipientId: string; recipientName: string; deliveryMethod: "pickup" | "courier" }) =>
-    req<{ claim: Claim; listing: Listing }>("/api/claims", { method: "POST", body: JSON.stringify(p) }),
-  claimAction: (id: string, action: "choose" | "confirm_pickup" | "confirm_receipt") =>
-    req<{ claim: Claim; listing: Listing }>(`/api/claims/${id}`, { method: "PATCH", body: JSON.stringify({ action }) }),
+  createClaim: (p: { listingId: string; deliveryMethod: "pickup" | "courier" }) =>
+    req<{ claim: Claim; listing: Listing | null }>("/api/claims", { method: "POST", body: JSON.stringify(p) }),
+  claimAction: (id: string, action: "choose" | "confirm_pickup" | "confirm_receipt", code?: string) =>
+    req<{ claim: Claim; listing: Listing | null }>(`/api/claims/${id}`, { method: "PATCH", body: JSON.stringify({ action, code }) }),
   stories: () => req<{ stories: ThankStory[] }>("/api/stories"),
   adminQueue: () =>
     req<{
       queue: {
-        claim: Claim;
+        claimId: string;
         listingId: string;
         listingTitle: string;
+        recipientName: string;
+        deliveryMethod: "pickup" | "courier";
+        status: ClaimStatus;
         donorPhone: string;
       }[];
     }>("/api/admin/queue"),

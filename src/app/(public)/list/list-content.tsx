@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth-api";
 import { api, firstName } from "@/lib/api";
 import {
   CONDITIONS, CURRENCIES, CATEGORIES,
-  type CurrencyCode, type Listing, type SelectionMethod,
+  type CurrencyCode, type GuestSubmissionStatus, type Listing, type SelectionMethod,
 } from "@/lib/types";
 import { STORY_LABEL } from "@/lib/brand";
 import { Card, Button, LinkButton, Input, Textarea, Select, Alert, PageHeader } from "@/components/ui";
@@ -52,24 +52,136 @@ function GuestSuccess({ item }: { item: Listing }) {
     <div className="mx-auto max-w-xl py-10">
       <Card className="space-y-4 p-6 text-center sm:p-8">
         <div className="text-4xl">🎉</div>
-        <PageHeader title="Your listing is live!" />
+        <PageHeader title="Your listing is in!" />
         <p className="break-words text-sm text-stone-600">
-          Recipients can now claim <b>{item.title}</b>. Keep this delivery code safe — the courier needs it at handover:
+          Thanks for donating <b>{item.title}</b>. Reloved admin reviews every guest listing
+          before it goes live, so it will appear in <Link href="/browse" className="font-semibold text-stone-900 underline">Browse</Link>{" "}
+          shortly. We&apos;ll call you on the number you gave us when it&apos;s approved, and again when
+          a recipient claims it.
+        </p>
+        <p className="text-sm text-stone-600">
+          Save this code. It proves this listing is yours — quote it if you ever need to change or
+          remove it.
         </p>
         <div className="rounded-none bg-stone-900 px-4 py-3 text-lg font-black tracking-widest text-white">
           {item.deliveryCode}
         </div>
         <div className="flex flex-wrap justify-center gap-2">
-          <LinkButton href={`/items/${item.id}`}>View listing</LinkButton>
           <LinkButton href="/browse" variant="ghost">Browse items</LinkButton>
         </div>
         <p className="text-xs text-stone-500">
-          Admin will contact you by phone when someone claims your item.{" "}
+          A courier will never ask for this code — it isn&apos;t the handover code, it only identifies
+          your submission to our team.{" "}
           <Link href="/signup" className="font-semibold text-stone-900 underline">Create a free account</Link>{" "}
           to track claims and earn Reloved Points on future listings.
         </p>
       </Card>
+
+      {/* The code is the guest's only handle on the submission, so make it
+          useful later: type it in and see what happened to the item. */}
+      <Card className="mt-4 space-y-3 p-5 text-center">
+        <p className="text-sm font-semibold text-stone-900">Come back to this later</p>
+        <p className="text-xs text-stone-500">
+          Enter the code above any time to see whether your item was approved, claimed or passed on.
+        </p>
+        <TrackSubmission defaultCode={item.deliveryCode ?? ""} />
+      </Card>
     </div>
+  );
+}
+
+/** localStorage key holding the last code this device submitted. */
+const GUEST_CODE_KEY = "reloved.guest.code";
+
+function rememberGuestCode(code: string | undefined) {
+  if (!code || typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUEST_CODE_KEY, code);
+  } catch {
+    // Private mode / storage disabled — the code is still on screen.
+  }
+}
+
+function lastGuestCode(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    return window.localStorage.getItem(GUEST_CODE_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+const STATUS_COPY: Record<GuestSubmissionStatus["status"], string> = {
+  pending: "Waiting for review — we'll call you on the number you gave us once it's approved.",
+  live: "Approved and live. We'll call you when someone claims it.",
+  rejected: "We couldn't publish this one. Nothing is public and the photos have been removed.",
+};
+
+/**
+ * The guest's audit trail. Guests never sign in, so the 6-digit code is the
+ * only thing tying them to a submission; this looks it up and reports the
+ * outcome without exposing anyone's contact details.
+ */
+function TrackSubmission({ defaultCode = "" }: { defaultCode?: string }) {
+  const [code, setCode] = useState(defaultCode);
+  const [result, setResult] = useState<GuestSubmissionStatus | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const digits = code.replace(/\D/g, "").slice(0, 6);
+
+  const lookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    setResult(null);
+    setBusy(true);
+    try {
+      const { submission } = await api.guestSubmission(digits);
+      setResult(submission);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not look that up.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={lookup} className="space-y-2 text-left">
+      <div className="flex gap-2">
+        <Input
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          placeholder="123456"
+          aria-label="Your guest code"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          className="text-center font-mono tracking-[0.3em]"
+        />
+        <Button type="submit" variant="ghost" disabled={busy || digits.length !== 6}>
+          {busy ? "…" : "Check"}
+        </Button>
+      </div>
+
+      {error && <p className="text-xs text-red-500">{error}</p>}
+
+      {result && (
+        <div className="space-y-1 rounded-lg border border-stone-200 p-3">
+          <p className="text-sm font-bold text-stone-900 break-words">{result.title}</p>
+          <p className="text-xs text-stone-500">
+            {result.category} · {result.location}
+          </p>
+          <p className="text-xs text-stone-600">{STATUS_COPY[result.status]}</p>
+          {result.listingId && (
+            <Link
+              href={`/items/${result.listingId}`}
+              className="inline-block text-xs font-semibold text-stone-900 underline"
+            >
+              View the listing
+            </Link>
+          )}
+        </div>
+      )}
+    </form>
   );
 }
 
@@ -96,6 +208,8 @@ export default function ListPage() {
   const [errors, setErrors] = useState<Errors>({});
   const [busy, setBusy] = useState(false);
   const [guestItem, setGuestItem] = useState<Listing | null>(null);
+  const [showTrack, setShowTrack] = useState(false);
+  const [savedCode, setSavedCode] = useState("");
 
   if (guestItem) return <GuestSuccess item={guestItem} />;
 
@@ -119,23 +233,12 @@ export default function ListPage() {
     if (Object.keys(errs).length > 0) { setErrors(errs); return; }
     setErrors({});
 
-    // Verify Turnstile token server-side before doing anything
-    // Skip if no site key configured (local dev without Turnstile)
-    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY) {
-      if (!turnstileToken) {
-        setErrors({ general: "Please complete the bot check." });
-        return;
-      }
-      const verifyRes = await fetch("/api/turnstile/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token: turnstileToken }),
-      });
-      if (!verifyRes.ok) {
-        const v = await verifyRes.json();
-        setErrors({ general: v.error ?? "Bot check failed. Please try again." });
-        return;
-      }
+    // Turnstile is verified by POST /api/listings itself. Tokens are
+    // single-use, so verifying here first would consume it and make the
+    // actual submission fail the bot check.
+    if (process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY && !turnstileToken) {
+      setErrors({ general: "Please complete the bot check." });
+      return;
     }
 
     setBusy(true);
@@ -168,10 +271,16 @@ export default function ListPage() {
         estimatedValue: Number(estimatedValue),
         valueCurrency,
         selectionMethod,
+        turnstileToken: turnstileToken ?? undefined,
       });
 
       if (user) router.push(`/items/${item.id}`);
-      else setGuestItem(item);
+      else {
+        // Guests have no account, so the code is their only way back in. Keep it
+        // on the device so they can check on the item weeks later.
+        rememberGuestCode(item.deliveryCode);
+        setGuestItem(item);
+      }
     } catch (err) {
       setErrors({ general: err instanceof Error ? err.message : "Could not publish. Try again." });
       setBusy(false);
@@ -197,6 +306,35 @@ export default function ListPage() {
       </div>
 
       {errors.general && <Alert>{errors.general}</Alert>}
+
+      {/* Guests have no account, so the code is the only handle on what they
+          submitted. Give them a way to use it later. */}
+      {!user && (
+        <Card className="space-y-3 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-stone-700">Already given something away as a guest?</p>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (!showTrack) setSavedCode(lastGuestCode());
+                setShowTrack((v) => !v);
+              }}
+            >
+              {showTrack ? "Hide" : "Track your code"}
+            </Button>
+          </div>
+          {showTrack && (
+            <>
+              <p className="text-xs text-stone-500">
+                Enter the 6-digit code you were shown when you submitted your item.
+              </p>
+              <TrackSubmission defaultCode={savedCode} />
+            </>
+          )}
+        </Card>
+      )}
 
       <form onSubmit={submit} className="space-y-4">
 

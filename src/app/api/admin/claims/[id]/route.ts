@@ -14,8 +14,12 @@ const UpdateSchema = z.object({
  * Admin-only actions:
  * - Set arranged date
  * - Update admin notes
- * - Release back to available
+ * - Release back to available (only while a handover is still in progress)
+ * - Mark delivered (only for a claim the donor/admin has actually chosen)
  */
+
+/** States in which a handover is still open, so it can be completed or undone. */
+const IN_PROGRESS = ["locked", "paid", "pickup_confirmed", "in_transit"];
 export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> }
@@ -34,22 +38,66 @@ export async function PATCH(
 
   const { arrangedDate, adminNotes, releaseBack, markDelivered } = parsed.data;
 
+  // Every branch below needs the claim's current state: an admin action must not
+  // fire in a state it makes no sense in (marking an unchosen applicant as
+  // delivered, or re-opening an item that was already handed over).
+  const { data: claim, error: claimErr } = await supabase
+    .from("claims")
+    .select("id, listing_id, status, listings(donor_id)")
+    .eq("id", id)
+    .single();
+
+  if (claimErr || !claim) {
+    return NextResponse.json({ error: "Claim not found" }, { status: 404 });
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const donorId = (claim.listings as any)?.donor_id ?? null;
+
   // If marking as delivered
   if (markDelivered) {
+    // Repeat press: the handover is already closed, so report success without
+    // touching the item or the donor's points a second time.
+    if (["delivered", "story_shared"].includes(claim.status)) {
+      return NextResponse.json({ ok: true, message: "Already marked as delivered" });
+    }
+    // Only a claim that was actually chosen (locked onward) can be delivered.
+    // A `pending` applicant has not been picked, so completing it would invent a
+    // handover — and would leave the item closed to everyone else.
+    if (!IN_PROGRESS.includes(claim.status)) {
+      return NextResponse.json(
+        { error: `A '${claim.status}' claim has not been chosen yet — pick a recipient first` },
+        { status: 409 }
+      );
+    }
+
     const now = new Date().toISOString();
-    const { error: deliveredErr } = await supabase
+    // Conditional update: only the request that actually moves the claim out of
+    // an in-progress state stamps the listing and awards the point.
+    const { data: moved, error: deliveredErr } = await supabase
       .from("claims")
       .update({ status: "delivered", delivered_at: now })
-      .eq("id", id);
+      .eq("id", id)
+      .in("status", IN_PROGRESS)
+      .select("id");
 
     if (deliveredErr) {
       return NextResponse.json({ error: deliveredErr.message }, { status: 500 });
     }
+    if (!moved || moved.length === 0) {
+      return NextResponse.json({ ok: true, message: "Already marked as delivered" });
+    }
 
     // Also stamp the listing
-    const { data: cl } = await supabase.from("claims").select("listing_id").eq("id", id).single();
-    if (cl) {
-      await supabase.from("listings").update({ status: "delivered", delivered_at: now }).eq("id", cl.listing_id);
+    await supabase
+      .from("listings")
+      .update({ status: "delivered", delivered_at: now })
+      .eq("id", claim.listing_id);
+
+    // A confirmed handover is worth the same Reloved Point no matter which of
+    // the three parties closed it. Guests have no donor profile to credit.
+    if (donorId) {
+      await supabase.rpc("increment_karma", { user_id: donorId });
     }
 
     return NextResponse.json({ ok: true, message: "Marked as delivered" });
@@ -57,14 +105,18 @@ export async function PATCH(
 
   // If releasing back — unlock the listing and set claim to cancelled
   if (releaseBack) {
-    const { data: claim } = await supabase
-      .from("claims")
-      .select("listing_id, status")
-      .eq("id", id)
-      .single();
-
-    if (!claim) {
-      return NextResponse.json({ error: "Claim not found" }, { status: 404 });
+    // Already released (or never locked in the first place): a second press is a
+    // no-op, not an error — admins double-click, and nothing has to happen twice.
+    if (claim.status === "pending") {
+      return NextResponse.json({ ok: true, message: "Item is already available" });
+    }
+    // Once an item is delivered the handover is finished; releasing it back
+    // would put a donated item back on the shelf and undo the donor's point.
+    if (!IN_PROGRESS.includes(claim.status)) {
+      return NextResponse.json(
+        { error: `A '${claim.status}' claim cannot be released back` },
+        { status: 409 }
+      );
     }
 
     // Update claim status to a cancelled/released state

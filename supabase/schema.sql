@@ -1,7 +1,15 @@
 -- ============================================================
--- Reloved — full schema
--- Run this in the Supabase SQL editor (safe to re-run; uses
--- IF NOT EXISTS / OR REPLACE throughout).
+-- Reloved — core schema snapshot (v1)
+--
+-- NOTE: this file captures the core tables as they were first
+-- designed. The authoritative, ordered history is
+-- `supabase/migrations/*.sql` (nullable guest donor_id, guest
+-- contact columns, needs_review, profiles.role, audit timestamps, guest
+-- submission quarantine (20250112000000), description nullable again
+-- (20250113000000), closed-journey delete guards (20250114000000),
+-- accounts unlink instead of cascading onto their items (20250115000000),
+-- increment_karma RPC, storage bucket, tightened grants). Apply
+-- the migrations — in filename order — on a fresh project.
 --
 -- Security model:
 --   • API routes enforce all business logic and auth.
@@ -52,6 +60,9 @@ create table if not exists public.listings (
   id               uuid        primary key default gen_random_uuid(),
   donor_id         uuid        not null references public.profiles(id) on delete cascade,
   donor_name       text        not null,
+  -- Sensitive: guest contact + handover proof. Stripped from public API
+  -- responses by src/lib/mappers.ts and not granted to the anon role
+  -- (migrations/20250110000000_revoke_sensitive_listing_columns.sql).
   donor_phone      text,
   donor_email      text,
   title            text        not null,

@@ -36,8 +36,7 @@ function DonorPanel({ listingId, claimCount }: { listingId: string; claimCount: 
   );
 }
 
-function ClaimAction({ item, method, setMethod, msg, onClaim }: {
-  item: Listing;
+function ClaimAction({ method, setMethod, msg, onClaim }: {
   method: "pickup" | "courier";
   setMethod: (m: "pickup" | "courier") => void;
   msg: string | null;
@@ -150,10 +149,10 @@ function ItemDetail() {
     if (item.donorId === user.id) { setMsg("You can't claim your own listing."); return; }
     if (mine) { setMsg("You already applied. Track it in Dashboard."); return; }
     try {
+      // Recipient identity comes from the session on the server — never from
+      // the body, or anyone could claim on someone else's behalf.
       const { claim, listing } = await api.createClaim({
         listingId: item.id,
-        recipientId: user.id,
-        recipientName: user.name,
         deliveryMethod: method,
       });
       setItem(listing);
@@ -214,7 +213,6 @@ function ItemDetail() {
                   <DonorPanel listingId={item.id} claimCount={claims.length} />
                 ) : (
                   <ClaimAction
-                    item={item}
                     method={method}
                     setMethod={setMethod}
                     msg={msg}
@@ -235,7 +233,6 @@ function ItemDetail() {
               <>
                 <h2 className="font-black text-lg">I Want This</h2>
                 <ClaimAction
-                  item={item}
                   method={method}
                   setMethod={setMethod}
                   msg={msg}

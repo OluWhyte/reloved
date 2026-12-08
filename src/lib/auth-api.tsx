@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { api, type PublicUser } from "@/lib/api";
 
 /**
@@ -23,6 +24,7 @@ export interface AuthCtx {
 const Ctx = createContext<AuthCtx | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const router = useRouter();
   const [user, setUser] = useState<PublicUser | null>(null);
   const [ready, setReady] = useState(false);
 
@@ -66,8 +68,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signout = useCallback(async () => {
     try { await api.signout(); } catch { /* cookie is cleared best-effort */ }
     setUser(null);
-    window.location.href = "/";
-  }, []);
+    // Client-side navigation; the cookie is already cleared server-side.
+    router.replace("/");
+  }, [router]);
 
   const val = useMemo(
     () => ({ user, ready, signup, signin, signout, refresh }),

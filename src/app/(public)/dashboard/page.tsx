@@ -19,7 +19,7 @@ function TabbedActivity({ myListings, listingClaims, myClaims, onPick, onPickup,
   myClaims: Claim[];
   onPick: () => void;
   onPickup: (c: Claim) => void;
-  onReceipt: (c: Claim) => void;
+  onReceipt: (c: Claim, code: string) => void;
 }) {
   const [tab, setTab] = useState<"listings" | "claims">("listings");
 
@@ -77,7 +77,9 @@ export default function DashboardPage() {
     try {
       const [{ items }, { claims: recipientClaims }] = await Promise.all([
         api.myListings(),
-        api.claims({ recipientId: user.id }),
+        // Recipient is derived from the session server-side — passing an id from
+        // the client would let anyone read someone else's claims.
+        api.claims(),
       ]);
       setMyListings(items);
       setMyClaims(recipientClaims);

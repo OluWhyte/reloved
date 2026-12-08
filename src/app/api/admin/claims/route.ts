@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { embeddedRow } from "@/lib/mappers";
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdmin();
@@ -32,6 +33,11 @@ export async function GET(req: NextRequest) {
         donor_name,
         donor_phone,
         status,
+        delivery_code,
+        guest_listings (
+          donor_phone,
+          delivery_code
+        ),
         profiles (
           phone
         )
@@ -51,6 +57,9 @@ export async function GET(req: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const listing = c.listings as any;
     const donorProfile = listing?.profiles as { phone?: string } | null;
+    // Promoted guest listings keep the donor's phone in guest_listings (the
+    // service-role-only quarantine table), never in listings itself.
+    const guest = embeddedRow<{ donor_phone?: string; delivery_code?: string }>(listing?.guest_listings);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const story = Array.isArray(c.thank_stories) && c.thank_stories.length > 0 ? (c.thank_stories[0] as any) : null;
     return {
@@ -60,7 +69,11 @@ export async function GET(req: NextRequest) {
       listingLocation: listing?.location ?? "",
       listingStatus: listing?.status ?? "",
       donorName: listing?.donor_name ?? "",
-      donorPhone: listing?.donor_phone ?? donorProfile?.phone ?? "",
+      donorPhone: listing?.donor_phone ?? guest?.donor_phone ?? donorProfile?.phone ?? "",
+      // The code the recipient types to close the handover. Signed-in donors
+      // keep theirs on the listing; a guest listing keeps it in the quarantine
+      // row, so the ops team is the only party who can read either one out.
+      handoverCode: listing?.delivery_code ?? guest?.delivery_code ?? "",
       recipientId: c.recipient_id,
       recipientName: c.recipient_name,
       recipientPhone: c.recipient_phone ?? "",

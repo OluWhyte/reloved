@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Claim, Listing } from "@/lib/types";
 import { api } from "@/lib/api";
-import { Card, Button, Badge, Textarea, Alert } from "@/components/ui";
+import { Card, Button, Badge, Textarea, Alert, Input } from "@/components/ui";
 
 const STATUS_LABEL: Record<string, string> = {
   pending:          "Waiting for donor",
@@ -70,9 +70,13 @@ function ClaimsItems({ claims, listings, onPickup, onReceipt }: {
   claims: Claim[];
   listings: Listing[];
   onPickup: (c: Claim) => void;
-  onReceipt: (c: Claim) => void;
+  onReceipt: (c: Claim, code: string) => void;
 }) {
   const [sharingId, setSharingId] = useState<string | null>(null);
+  // Handover code typed by the recipient — the donor shows it at the handover,
+  // which is what makes "Confirm receipt" a real confirmation instead of a
+  // button anyone can press from their sofa.
+  const [codes, setCodes] = useState<Record<string, string>>({});
   const active    = claims.filter((c) => c.status !== "delivered");
   const delivered = claims.filter((c) => c.status === "delivered");
 
@@ -87,7 +91,9 @@ function ClaimsItems({ claims, listings, onPickup, onReceipt }: {
         return (
           <div key={c.id} className="rounded-lg border border-stone-200 p-3 text-sm space-y-2">
             <div className="flex items-start justify-between gap-2">
-              <span className="font-bold break-words">{l?.title ?? "Item"}</span>
+              {/* The claim list carries the listing title; `listings` only holds
+                  the caller's own items, so it can never resolve a claimed one. */}
+              <span className="font-bold break-words">{c.listingTitle ?? l?.title ?? "Item"}</span>
               <Badge variant="muted">{c.deliveryMethod}</Badge>
             </div>
             <p className="text-xs text-stone-500">{statusLabel(c)}</p>
@@ -97,11 +103,45 @@ function ClaimsItems({ claims, listings, onPickup, onReceipt }: {
               </div>
             )}
             <div className="flex flex-wrap gap-2">
-              {c.deliveryMethod === "pickup" && (c.status === "pending" || c.status === "locked") && (
-                <Button size="sm" variant="dark" onClick={() => onPickup(c)}>Confirm pickup</Button>
-              )}
-              {["pickup_confirmed", "in_transit", "locked"].includes(c.status) && (
-                <Button size="sm" onClick={() => onReceipt(c)}>Confirm receipt</Button>
+              {/* "Confirm pickup" is the recipient saying the item is in their
+                  hands. It used to appear the instant a first-to-claim item
+                  locked — before any handover had been arranged — and for
+                  applicants who had not even been chosen, where the API rightly
+                  refused it. Now it waits for a scheduled handover. */}
+              {c.deliveryMethod === "pickup" && ["locked", "paid"].includes(c.status) &&
+                (c.arrangedDate ? (
+                  <Button size="sm" variant="dark" onClick={() => onPickup(c)}>Confirm pickup</Button>
+                ) : (
+                  <p className="text-xs text-stone-500">
+                    We&rsquo;re arranging your handover — you can confirm pickup here once a
+                    date is set.
+                  </p>
+                ))}
+              {["pickup_confirmed", "in_transit", "locked", "paid"].includes(c.status) && (
+                <div className="w-full space-y-2">
+                  <p className="text-xs text-stone-500">
+                    Got the item? Enter the 6-digit handover code the donor showed you — or the
+                    one an admin gave you for a guest donation.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      className="w-32 text-sm"
+                      inputMode="numeric"
+                      placeholder="Code"
+                      value={codes[c.id] ?? ""}
+                      onChange={(e) =>
+                        setCodes((prev) => ({ ...prev, [c.id]: e.target.value }))
+                      }
+                    />
+                    <Button
+                      size="sm"
+                      onClick={() => onReceipt(c, (codes[c.id] ?? "").trim())}
+                      disabled={(codes[c.id] ?? "").trim().length === 0}
+                    >
+                      Confirm receipt
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
           </div>
@@ -117,7 +157,7 @@ function ClaimsItems({ claims, listings, onPickup, onReceipt }: {
             return (
               <div key={c.id} className="rounded-lg border border-stone-200 bg-stone-50 p-3 text-sm space-y-2">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-bold break-words">{l?.title ?? "Item"}</span>
+                  <span className="font-bold break-words">{c.listingTitle ?? l?.title ?? "Item"}</span>
                   <Badge variant="default">Delivered ✓</Badge>
                 </div>
                 <p className="text-xs text-stone-500">
@@ -144,7 +184,7 @@ export function ClaimsList({ claims, listings, onPickup, onReceipt, bare = false
   claims: Claim[];
   listings: Listing[];
   onPickup: (c: Claim) => void;
-  onReceipt: (c: Claim) => void;
+  onReceipt: (c: Claim, code: string) => void;
   bare?: boolean;
 }) {
   const [open, setOpen] = useState(false);

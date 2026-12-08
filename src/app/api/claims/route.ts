@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth";
+import { createAdminClient } from "@/lib/supabase/server";
+import type { Claim } from "@/lib/types";
+import { mapClaim, mapListing } from "@/lib/mappers";
 
 const CreateClaim = z.object({
   listingId: z.string().min(1),
@@ -19,9 +22,14 @@ export async function GET(req: Request) {
   // Users can only read their own claims (as recipient or donor).
   // The listingId filter allows a donor to see claims on their listing —
   // RLS will enforce they own that listing.
+  //
+  // `listings ( title )` is embedded so a recipient's claim card can name the
+  // item: the dashboard only knows the caller's *own* listings, which never
+  // includes the listing they claimed, so a client-side lookup silently fell
+  // back to the word "Item". One extra join beats an N+1 of listing fetches.
   let query = supabase
     .from("claims")
-    .select("*")
+    .select("*, listings ( title )")
     .order("created_at", { ascending: false });
 
   if (listingId) {
@@ -35,7 +43,9 @@ export async function GET(req: Request) {
 
   const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ claims: (data ?? []).map(mapClaim) });
+  return NextResponse.json({
+    claims: (data ?? []).map((r) => mapClaim(r)).filter((c): c is Claim => c !== null),
+  });
 }
 
 export async function POST(req: Request) {
@@ -110,12 +120,35 @@ export async function POST(req: Request) {
     .single();
 
   if (claimErr || !claim) {
+    // Two claimers can race between the status check above and this insert.
+    // The partial unique indexes then reject the loser (23505): either
+    // "one locked claim per listing" (FCFS) or "one claim per recipient".
+    // That is a lost race, not a server fault, so answer 409 not 500.
+    if (claimErr?.code === "23505") {
+      const duplicateOfUser = claimErr.message?.includes("claims_listing_recipient_unique");
+      return NextResponse.json(
+        {
+          error: duplicateOfUser
+            ? "Already applied for this item"
+            : "Someone else just claimed this item",
+        },
+        { status: 409 }
+      );
+    }
     return NextResponse.json({ error: "Could not create claim" }, { status: 500 });
   }
 
   // FCFS: lock the listing immediately.
+  //
+  // This write must go through the service-role client: RLS only allows the
+  // *donor* to update a listing, so the recipient's session would silently
+  // update zero rows — leaving an FCFS item publicly claimable with a locked
+  // claim on it, and every later claimer hitting the unique-index error.
+  // Everything written here was already authorised above (the claim row exists
+  // and belongs to this user), so no new privilege is being handed out.
   if (isFirstComeFirstServed) {
-    await supabase
+    const adminClient = createAdminClient();
+    const { error: lockErr } = await adminClient
       .from("listings")
       .update({
         status: "locked",
@@ -124,6 +157,10 @@ export async function POST(req: Request) {
         locked_at: new Date().toISOString(),
       })
       .eq("id", d.listingId);
+
+    if (lockErr) {
+      return NextResponse.json({ error: "Could not lock the item" }, { status: 500 });
+    }
   }
 
   const { data: updatedListing } = await supabase
@@ -132,48 +169,16 @@ export async function POST(req: Request) {
     .eq("id", d.listingId)
     .single();
 
+  const createdClaim = mapClaim(claim);
+  if (!createdClaim) {
+    return NextResponse.json({ error: "Could not create claim" }, { status: 500 });
+  }
+
+  // Public listing shape: a claim response never carries the donor's phone
+  // number or the handover code — those stay with the donor and admins.
   return NextResponse.json(
-    { claim: mapClaim(claim), listing: mapListing(updatedListing) },
+    { claim: createdClaim, listing: mapListing(updatedListing) },
     { status: 201 }
   );
 }
 
-function mapClaim(r: Record<string, unknown>) {
-  return {
-    id: r.id,
-    listingId: r.listing_id,
-    recipientId: r.recipient_id,
-    recipientName: r.recipient_name,
-    deliveryMethod: r.delivery_method,
-    status: r.status,
-    isChosen: r.is_chosen,
-    arrangedDate: r.arranged_date ?? null,
-    adminNotes: r.admin_notes ?? "",
-    releasedAt: r.released_at ?? null,
-    createdAt: r.created_at,
-  };
-}
-
-function mapListing(r: Record<string, unknown>) {
-  return {
-    id: r.id,
-    donorId: r.donor_id,
-    donorName: r.donor_name,
-    title: r.title,
-    description: r.description ?? "",
-    category: r.category,
-    condition: r.condition,
-    location: r.location,
-    originStory: r.origin_story ?? "",
-    photos: r.photos ?? [],
-    estimatedValue: r.estimated_value,
-    valueCurrency: r.value_currency,
-    selectionMethod: r.selection_method,
-    status: r.status,
-    needsReview: r.needs_review ?? false,
-    lockedClaimId: r.locked_claim_id,
-    lockedByName: r.locked_by_name,
-    deliveryCode: r.delivery_code,
-    createdAt: r.created_at,
-  };
-}

@@ -7,7 +7,13 @@ import { Card, Button, Badge, PageHeader } from "@/components/ui";
 type Listing = {
   id: string;
   title: string;
+  /** Absent for guest listings (listed without an account). */
+  donorId?: string;
   donorName: string;
+  /** Admin-only: guest contact details and the handover code. */
+  donorPhone?: string;
+  donorEmail?: string;
+  deliveryCode?: string;
   category: string;
   status: string;
   needsReview: boolean;
@@ -35,7 +41,12 @@ function ListingsContent() {
     }
   }, []);
 
-  useEffect(() => { reload(); }, [reload]);
+  // Deferred to the next tick: the effect body itself must not set state
+  // synchronously (react-hooks/set-state-in-effect).
+  useEffect(() => {
+    const t = setTimeout(reload, 0);
+    return () => clearTimeout(t);
+  }, [reload]);
 
   const filtered = listings.filter((l) => {
     const okQ = !q || l.title.toLowerCase().includes(q.toLowerCase()) || l.donorName.toLowerCase().includes(q.toLowerCase());
@@ -87,7 +98,13 @@ function ListingsContent() {
                 </a>
                 {l.needsReview && <Badge variant="dark">Review</Badge>}
               </div>
-              <p className="text-xs text-stone-400">{l.donorName} · {l.category}</p>
+              <p className="text-xs text-stone-400">
+                {l.donorName}
+                {!l.donorId && " · guest"}
+                {!l.donorId && l.donorPhone ? ` · ${l.donorPhone}` : ""}
+                {" · "}
+                {l.category}
+              </p>
             </div>
             <div className="flex items-center gap-3 shrink-0 text-right">
               <p className="text-xs font-semibold text-stone-700">

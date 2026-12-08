@@ -5,14 +5,13 @@ import { useCallback, useEffect, useState } from "react";
 import AdminGuard from "@/app/admin/AdminGuard";
 import { Card, Button, Badge, PageHeader } from "@/components/ui";
 
-const TOKEN_KEY = "reloved.admin.token";
-
 type ReviewListing = {
   id: string;
   title: string;
   donorName: string;
   donorPhone: string;
   donorEmail: string;
+  deliveryCode: string;
   category: string;
   location: string;
   condition: string;
@@ -26,14 +25,12 @@ function ReviewContent() {
   const [listings, setListings] = useState<ReviewListing[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
-      const res = await fetch("/api/admin/review", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch("/api/admin/review", { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setListings(data.listings ?? []);
@@ -45,18 +42,35 @@ function ReviewContent() {
     }
   }, []);
 
-  useEffect(() => { reload(); }, [reload]);
+  // Deferred to the next tick: the effect body itself must not set state
+  // synchronously (react-hooks/set-state-in-effect).
+  useEffect(() => {
+    const t = setTimeout(reload, 0);
+    return () => clearTimeout(t);
+  }, [reload]);
 
   const act = async (id: string, action: "approve" | "remove") => {
     setBusy(id);
+    setError(null);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
-      await fetch("/api/admin/review", {
+      const res = await fetch("/api/admin/review", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id, action }),
       });
-      reload();
+      if (!res.ok) {
+        // Approve can fail after the photos were copied, or because the RPC is
+        // missing — either way the admin has to see it, not a silent no-op.
+        const data = await res.json().catch(() => ({}));
+        setError(
+          data.error ??
+            `${action === "approve" ? "Approval" : "Removal"} failed (HTTP ${res.status}).`
+        );
+      }
+      await reload();
+    } catch {
+      setError("Network error — nothing was changed. Try again.");
     } finally {
       setBusy(null);
     }
@@ -76,6 +90,10 @@ function ReviewContent() {
         </div>
 
         {loading && <p className="text-sm text-stone-500">Loading…</p>}
+
+        {error && (
+          <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
+        )}
 
         {!loading && listings.length === 0 && (
           <p className="text-sm text-stone-400">No listings pending review. 🎉</p>
@@ -111,6 +129,12 @@ function ReviewContent() {
               {l.donorEmail && (
                 <div className="col-span-2"><span className="font-semibold">Email:</span> {l.donorEmail}</div>
               )}
+              {/* The guest provenance code: they can quote it later to prove the
+                  item is theirs, or to ask for it to be removed. */}
+              <div>
+                <span className="font-semibold">Guest code:</span>{" "}
+                <span className="font-mono tracking-widest">{l.deliveryCode}</span>
+              </div>
               <div>
                 <span className="font-semibold">Value:</span>{" "}
                 {l.valueCurrency} {l.estimatedValue.toLocaleString()}
@@ -124,17 +148,23 @@ function ReviewContent() {
                 onClick={() => act(l.id, "approve")}
                 disabled={busy === l.id}
               >
-                {busy === l.id ? "…" : "Approve"}
+                {busy === l.id ? "…" : "Approve & publish"}
               </Button>
               <Button
                 size="sm"
                 variant="ghost"
                 onClick={() => {
-                  if (confirm("Remove this listing permanently?")) act(l.id, "remove");
+                  if (
+                    confirm(
+                      "Reject this submission? It will not be published, its photos are deleted, and the submission is kept (admin-only) as an audit record."
+                    )
+                  ) {
+                    act(l.id, "remove");
+                  }
                 }}
                 disabled={busy === l.id}
               >
-                Remove
+                Reject &amp; delete photos
               </Button>
             </div>
           </div>

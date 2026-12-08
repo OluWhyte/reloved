@@ -1,0 +1,55 @@
+-- ============================================================
+-- Migration: Make listings.description nullable again (schema drift fix)
+--
+-- FOUND BY: approving a real guest submission on the live project.
+--
+--   POST /rest/v1/rpc/promote_guest_listing {p_guest_id: …}
+--   -> 23502  null value in column "description" of relation "listings"
+--             violates not-null constraint
+--
+-- The live project has `listings.description` as NOT NULL, but nothing in this
+-- migration chain ever set that:
+--
+--   $ grep -rn 'description' supabase/migrations
+--   20250101000000_initial_schema.sql:41:  description      text,      -- nullable
+--   20250102000000_…: no mention
+--   (the only `set not null` statements are donor_name, recipient_name and
+--    listing_title — none of them description)
+--
+-- i.e. the column was tightened by hand in the SQL editor. That silently breaks
+-- two paths, because both write NULL when the field is left blank:
+--
+--   * src/app/api/listings/route.ts inserts `description: d.description ?? null`
+--     for BOTH the signed-in donor and the guest path, and the zod schema has
+--     `description: z.string().optional()` — so a donor or guest who leaves the
+--     description empty gets a 500 instead of a listing;
+--   * promote_guest_listing() copies `g.description` across verbatim, so
+--     approving such a submission fails with 23502 and the item can never be
+--     published (the admin just sees a 500).
+--
+-- Two ways to fix it: require a description in the UI, or make the column
+-- nullable as the schema intends. Making it nullable is the smaller, honest
+-- change — "no description given" is a legitimate state that the UI already
+-- renders (components skip a falsy description), and it does not force a
+-- product decision here.
+--
+-- After applying, a blank description is stored as NULL and the public API
+-- keeps returning it as an absent/empty field.
+--
+-- Verify after applying:
+--   curl -s -X POST "$SUPABASE_URL/rest/v1/listings" \
+--     -H "apikey: $SERVICE_ROLE_KEY" -H "Authorization: Bearer $SERVICE_ROLE_KEY" \
+--     -H 'Content-Type: application/json' -H 'Prefer: return=representation' \
+--     -d '{"donor_name":"Probe","title":"t","category":"Other",
+--          "condition":"Good","location":"Lagos","description":null}'
+--   -> 201 (delete the row afterwards)
+--
+-- Rollback (only if you really want the stricter rule back — it re-breaks the
+-- two paths above unless the app starts writing '' instead of NULL):
+--   alter table public.listings alter column description set not null;
+-- ============================================================
+
+alter table public.listings alter column description drop not null;
+
+comment on column public.listings.description is
+  'Free-text description. Nullable: a blank field is stored as NULL and the UI skips it. promote_guest_listing copies it verbatim, so it must not be NOT NULL.';

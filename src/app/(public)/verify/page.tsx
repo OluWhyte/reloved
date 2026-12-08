@@ -4,7 +4,6 @@ import { useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-api";
-import { BRAND_NAME } from "@/lib/brand";
 import { Button, Card, Input, PageHeader } from "@/components/ui";
 
 function VerifyContent() {
@@ -12,7 +11,7 @@ function VerifyContent() {
   const router = useRouter();
   const { refresh } = useAuth();
 
-  const [email, setEmail] = useState(params.get("email") ?? "");
+  const email = params.get("email") ?? "";
   const redirectTo = params.get("redirect") ?? "/browse";
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);

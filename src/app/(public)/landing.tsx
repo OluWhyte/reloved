@@ -2,11 +2,9 @@
 
 import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { api } from "@/lib/api";
 import { CATEGORIES, type Listing } from "@/lib/types";
-import { Badge, Card, Input, LinkButton } from "@/components/ui";
-import { BRAND_NAME } from "@/lib/brand";
+import { Card, Input, LinkButton } from "@/components/ui";
 
 const ALL_CATS = ["All", ...CATEGORIES];
 

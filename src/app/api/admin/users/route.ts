@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const admin = await requireAdmin();
   if (!admin.ok) return admin.response;
   const { supabase } = admin;

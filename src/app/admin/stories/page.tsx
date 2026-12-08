@@ -30,7 +30,12 @@ function StoriesContent() {
     }
   }, []);
 
-  useEffect(() => { reload(); }, [reload]);
+  // Deferred to the next tick: the effect body itself must not set state
+  // synchronously (react-hooks/set-state-in-effect).
+  useEffect(() => {
+    const t = setTimeout(reload, 0);
+    return () => clearTimeout(t);
+  }, [reload]);
 
   return (
     <div className="max-w-4xl space-y-6">

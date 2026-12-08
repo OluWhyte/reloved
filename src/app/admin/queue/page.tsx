@@ -7,8 +7,6 @@ import { Button } from "@/components/ui";
 import { PageHeader } from "@/components/ui";
 import { Badge } from "@/components/ui";
 
-const TOKEN_KEY = "reloved.admin.token";
-
 type QueueItem = {
   claimId: string;
   listingId: string;
@@ -27,10 +25,7 @@ function QueueContent() {
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
-      const res = await fetch("/api/admin/queue", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch("/api/admin/queue", { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setQueue(data.queue ?? []);
@@ -42,20 +37,20 @@ function QueueContent() {
     }
   }, []);
 
+  // Deferred to the next tick: the effect body itself must not set state
+  // synchronously (react-hooks/set-state-in-effect).
   useEffect(() => {
-    reload();
+    const t = setTimeout(reload, 0);
+    return () => clearTimeout(t);
   }, [reload]);
 
   async function dispatch(claimId: string) {
     setDispatching(claimId);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
       await fetch(`/api/admin/dispatch/${claimId}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
       });
     } catch {
       // ignore

@@ -4,8 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import AdminGuard from "@/app/admin/AdminGuard";
 import { Card, Button, PageHeader, Badge, Input, Textarea } from "@/components/ui";
 
-const TOKEN_KEY = "reloved.admin.token";
-
 type AdminClaim = {
   id: string;
   listingId: string;
@@ -14,6 +12,8 @@ type AdminClaim = {
   listingStatus: string;
   donorName: string;
   donorPhone: string;
+  /** The 6-digit code the recipient types to close the handover. */
+  handoverCode: string;
   recipientName: string;
   recipientPhone: string;
   deliveryMethod: string;
@@ -28,7 +28,7 @@ type AdminClaim = {
 function ClaimsContent() {
   const [claims, setClaims] = useState<AdminClaim[]>([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<"all" | "new" | "arranged" | "overdue" | "completed">("all");
+  const [filter, setFilter] = useState<"all" | "new" | "arranged" | "overdue" | "intransit" | "completed">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDate, setEditDate] = useState("");
@@ -38,10 +38,7 @@ function ClaimsContent() {
   const reload = useCallback(async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
-      const res = await fetch("/api/admin/claims", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const res = await fetch("/api/admin/claims", { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setClaims(data.claims ?? []);
@@ -53,8 +50,11 @@ function ClaimsContent() {
     }
   }, []);
 
+  // Deferred to the next tick: the effect body itself must not set state
+  // synchronously (react-hooks/set-state-in-effect).
   useEffect(() => {
-    reload();
+    const t = setTimeout(reload, 0);
+    return () => clearTimeout(t);
   }, [reload]);
 
   const startEdit = (claim: AdminClaim) => {
@@ -66,13 +66,10 @@ function ClaimsContent() {
   const saveEdit = async (claimId: string) => {
     setSaving(true);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
       await fetch(`/api/admin/claims/${claimId}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           arrangedDate: editDate || null,
           adminNotes: editNotes,
@@ -91,15 +88,16 @@ function ClaimsContent() {
     if (!confirm("Release this item back to available? This cannot be undone.")) return;
     setSaving(true);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
-      await fetch(`/api/admin/claims/${claimId}`, {
+      const res = await fetch(`/api/admin/claims/${claimId}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ releaseBack: true }),
       });
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({ error: "Could not release this item" }));
+        alert(error);
+      }
       reload();
     } catch {
       // ignore
@@ -112,15 +110,16 @@ function ClaimsContent() {
     if (!confirm("Mark this claim as delivered?")) return;
     setSaving(true);
     try {
-      const token = localStorage.getItem(TOKEN_KEY) ?? "";
-      await fetch(`/api/admin/claims/${claimId}`, {
+      const res = await fetch(`/api/admin/claims/${claimId}`, {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ markDelivered: true }),
       });
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({ error: "Could not mark this claim delivered" }));
+        alert(error);
+      }
       reload();
     } catch {
       // ignore
@@ -139,11 +138,18 @@ function ClaimsContent() {
     (c) => c.arrangedDate && c.arrangedDate < today && !["delivered", "in_transit"].includes(c.status)
   );
   const completedClaims = claims.filter((c) => c.status === "delivered");
+  // Dispatched items are the ones admin is actively shepherding, so they get
+  // their own bucket — they used to fall between "arranged" and "completed".
+  const inTransitClaims = claims.filter((c) => c.status === "in_transit");
+  // A handover is open until it is delivered: these are the states where
+  // "release back" and "mark delivered" actually make sense.
+  const OPEN_STATUSES = ["locked", "paid", "pickup_confirmed", "in_transit"];
 
   const filtered =
     filter === "new" ? newClaims :
     filter === "arranged" ? arrangedClaims :
     filter === "overdue" ? overdueClaims :
+    filter === "intransit" ? inTransitClaims :
     filter === "completed" ? completedClaims :
     claims;
 
@@ -165,6 +171,7 @@ function ClaimsContent() {
           <option value="new">New ({newClaims.length})</option>
           <option value="arranged">Arranged ({arrangedClaims.length})</option>
           <option value="overdue">Overdue ({overdueClaims.length})</option>
+          <option value="intransit">In transit ({inTransitClaims.length})</option>
           <option value="completed">Completed ({completedClaims.length})</option>
         </select>
         {filter !== "all" && (
@@ -258,6 +265,33 @@ function ClaimsContent() {
                     </div>
                   </div>
 
+                  {/* The handover code is what closes this claim, and the ops
+                      team is the only party who can read it for a guest
+                      donation. Reading it out is the difference between a
+                      verified handover and marking it delivered on trust. */}
+                  {claim.handoverCode && !isDelivered && (
+                    <div className="rounded-lg bg-stone-900 p-3 text-white">
+                      <p className="text-xs font-bold uppercase tracking-widest text-stone-400">
+                        Handover code
+                      </p>
+                      <p className="font-mono text-xl font-black tracking-[0.3em]">
+                        {claim.handoverCode}
+                      </p>
+                      <p className="text-xs text-stone-300">
+                        The recipient types this into <span className="font-semibold">Confirm receipt</span>.
+                        Read it to them at the handover — especially for a guest donation, where
+                        the donor has no dashboard to show it on. It is also the token a donor can
+                        quote later to prove a listing was theirs.
+                      </p>
+                    </div>
+                  )}
+                  {!claim.handoverCode && !isDelivered && (
+                    <p className="rounded-lg bg-stone-50 p-3 text-xs text-stone-600">
+                      No handover code on file, so the recipient cannot close this one —
+                      they will be told to ask you. Confirm the item went out, then mark it delivered.
+                    </p>
+                  )}
+
                   {isDelivered && !hasStory && (
                     <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
                       <p className="font-semibold mb-1">⚠️ Recipient hasn&rsquo;t shared a story yet</p>
@@ -313,7 +347,7 @@ function ClaimsContent() {
                         <Button size="sm" variant="ghost" onClick={() => startEdit(claim)}>
                           {claim.arrangedDate || claim.adminNotes ? "Edit coordination" : "Set arranged date"}
                         </Button>
-                        {claim.status === "locked" && (
+                        {OPEN_STATUSES.includes(claim.status) && (
                           <>
                             <Button
                               size="sm"

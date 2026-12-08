@@ -1,7 +1,8 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
+import { embeddedRow } from "@/lib/mappers";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const admin = await requireAdmin();
   if (!admin.ok) return admin.response;
   const { supabase } = admin;
@@ -17,6 +18,9 @@ export async function GET(req: NextRequest) {
       listings (
         title,
         donor_phone,
+        guest_listings (
+          donor_phone
+        ),
         profiles (
           phone
         )
@@ -33,8 +37,11 @@ export async function GET(req: NextRequest) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const listing = c.listings as any;
     const donorProfile = listing?.profiles as { phone?: string } | null;
+    // Guest submissions keep the phone in the quarantine table, so for a
+    // promoted guest listing this embed is the only place it lives.
+    const guest = embeddedRow<{ donor_phone?: string }>(listing?.guest_listings);
     const donorPhone =
-      listing?.donor_phone ?? donorProfile?.phone ?? "no phone saved";
+      listing?.donor_phone ?? guest?.donor_phone ?? donorProfile?.phone ?? "no phone saved";
 
     return {
       claimId: c.id,

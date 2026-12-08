@@ -8,7 +8,12 @@ import { NextResponse } from "next/server";
 import { createAdminClient, createSessionClient } from "@/lib/supabase/server";
 
 export type AdminAuthResult =
-  | { ok: true; supabase: ReturnType<typeof createAdminClient> }
+  | {
+      ok: true;
+      supabase: ReturnType<typeof createAdminClient>;
+      /** The signed-in admin, for audit columns such as `reviewed_by`. */
+      user: { id: string; email: string };
+    }
   | { ok: false; response: NextResponse };
 
 export async function requireAdmin(): Promise<AdminAuthResult> {
@@ -37,7 +42,7 @@ export async function requireAdmin(): Promise<AdminAuthResult> {
       };
     }
 
-    return { ok: true, supabase: adminClient };
+    return { ok: true, supabase: adminClient, user: { id: user.id, email: user.email ?? "" } };
   } catch {
     return {
       ok: false,

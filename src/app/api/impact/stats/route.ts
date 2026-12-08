@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAnonClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/server";
 
 /**
  * GET /api/impact/stats
@@ -9,8 +9,13 @@ import { createAnonClient } from "@/lib/supabase/server";
  * - valueByChannel: sum of estimated_value grouped by value_currency for delivered claims
  * - storiesShared: count of thank_stories records
  */
+// Service-role client, on purpose. Counting delivered claims used to require
+// an RLS policy that let `anon` read delivered claim rows — which also handed
+// the anon key the recipient name, phone number and admin notes. This route
+// returns aggregates only, so it can do that work server-side instead, and the
+// database no longer has to expose claim rows to anonymous callers at all.
 export async function GET() {
-  const supabase = createAnonClient();
+  const supabase = createAdminClient();
 
   try {
     // Count delivered claims

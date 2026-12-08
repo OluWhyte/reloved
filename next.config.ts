@@ -12,6 +12,13 @@ const nextConfig: NextConfig = {
         pathname: "/storage/v1/object/public/**",
       },
       {
+        // Supabase Storage — short-lived signed URLs for staged guest photos
+        // in the private bucket (admin review only)
+        protocol: "https",
+        hostname: "vvbvsrjfbxwuypahsjwt.supabase.co",
+        pathname: "/storage/v1/object/sign/**",
+      },
+      {
         // Cloudinary — popular image CDN
         protocol: "https",
         hostname: "res.cloudinary.com",

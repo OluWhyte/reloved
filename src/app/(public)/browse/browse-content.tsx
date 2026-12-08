@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 import { CATEGORIES, type Listing } from "@/lib/types";
-import { Badge, Card, Input, PageHeader } from "@/components/ui";
+import { Card, Input, PageHeader } from "@/components/ui";
 
 const ALL_CATS = ["All", ...CATEGORIES];
 

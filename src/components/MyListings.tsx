@@ -73,7 +73,8 @@ function ListingItems({ listings, claims, onPick }: {
               </Badge>
             </div>
             <p className="text-xs text-stone-400">
-              Delivery code: <span className="font-mono font-semibold">{l.deliveryCode}</span>
+              Handover code: <span className="font-mono font-semibold">{l.deliveryCode}</span> — 
+              <span className="text-stone-400">show it only when you hand the item over</span>
             </p>
             {chosenClaim && (
               <div className="rounded-lg bg-stone-900 px-3 py-2 text-xs text-white space-y-1">

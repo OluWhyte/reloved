@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import type { Claim, Listing } from "@/lib/types";
 import { api } from "@/lib/api";
 import { Button, Badge, Textarea, Alert } from "@/components/ui";

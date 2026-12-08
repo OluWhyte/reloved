@@ -1,7 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/admin-auth";
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   const admin = await requireAdmin();
   if (!admin.ok) return admin.response;
   const { supabase } = admin;
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
 
   const [
     listingsRes, claimsRes, usersRes, deliveredRes, storiesRes,
-    newClaimsRes, overdueRes, reviewRes,
+    newClaimsRes, overdueRes, flaggedRes, pendingReviewRes,
     // Estimated values: sum estimated_value grouped by status
     availableValRes, claimedValRes,
   ] = await Promise.all([
@@ -22,6 +22,9 @@ export async function GET(req: NextRequest) {
     supabase.from("claims").select("id", { count: "exact", head: true }).eq("status", "locked").is("arranged_date", null),
     supabase.from("claims").select("id", { count: "exact", head: true }).lt("arranged_date", today).not("status", "in", '("delivered","in_transit")'),
     supabase.from("listings").select("id", { count: "exact", head: true }).eq("needs_review", true),
+    // Guest submissions waiting in the quarantine table — these are the ones the
+    // review page actually shows, so this is the number the badge must reflect.
+    supabase.from("guest_listings").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
     // Unclaimed: available listings
     supabase.from("listings").select("estimated_value, value_currency").eq("status", "available"),
     // Claimed: locked/in_transit/delivered listings
@@ -55,7 +58,9 @@ export async function GET(req: NextRequest) {
     stories:       storiesRes.count   ?? 0,
     newClaims:     newClaimsRes.count ?? 0,
     overdue:       overdueRes.count   ?? 0,
-    pendingReview: reviewRes.count    ?? 0,
+    pendingReview: pendingReviewRes.count ?? 0,
+    // Listings an admin manually flagged for a second look.
+    flagged: flaggedRes.count ?? 0,
     // Estimated values
     totalValue:     totalVal,
     claimedValue:   claimedVal,
