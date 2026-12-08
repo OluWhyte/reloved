@@ -47,13 +47,19 @@ function QueueContent() {
   async function dispatch(claimId: string) {
     setDispatching(claimId);
     try {
-      await fetch(`/api/admin/dispatch/${claimId}`, {
+      const res = await fetch(`/api/admin/dispatch/${claimId}`, {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
       });
+      // A refused dispatch used to look exactly like a successful one: the row
+      // comes back unchanged and the admin assumes the courier was sent.
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({ error: "Could not dispatch this claim" }));
+        alert(error);
+      }
     } catch {
-      // ignore
+      alert("Network error — nothing was dispatched. Try again.");
     } finally {
       setDispatching(null);
       reload();

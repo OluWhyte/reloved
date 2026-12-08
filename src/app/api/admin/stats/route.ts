@@ -10,7 +10,12 @@ export async function GET() {
 
   const [
     listingsRes, claimsRes, usersRes, deliveredRes, storiesRes,
-    newClaimsRes, overdueRes, flaggedRes, pendingReviewRes,
+    newClaimsRes, overdueRes,
+    // Two sources of "not approved yet": rows flagged in place on `listings`
+    // (pre-quarantine guest intake, or an admin take-down) and submissions
+    // waiting in `guest_listings`. The badge must equal what /admin/review
+    // shows, and that page lists both.
+    flaggedRes, pendingReviewRes,
     // Estimated values: sum estimated_value grouped by status
     availableValRes, claimedValRes,
   ] = await Promise.all([
@@ -22,8 +27,7 @@ export async function GET() {
     supabase.from("claims").select("id", { count: "exact", head: true }).eq("status", "locked").is("arranged_date", null),
     supabase.from("claims").select("id", { count: "exact", head: true }).lt("arranged_date", today).not("status", "in", '("delivered","in_transit")'),
     supabase.from("listings").select("id", { count: "exact", head: true }).eq("needs_review", true),
-    // Guest submissions waiting in the quarantine table — these are the ones the
-    // review page actually shows, so this is the number the badge must reflect.
+    // Guest submissions waiting in the quarantine table.
     supabase.from("guest_listings").select("id", { count: "exact", head: true }).eq("review_status", "pending"),
     // Unclaimed: available listings
     supabase.from("listings").select("estimated_value, value_currency").eq("status", "available"),
@@ -50,6 +54,9 @@ export async function GET() {
     totalVal[c] = (totalVal[c] ?? 0) + v;
   }
 
+  const flagged = flaggedRes.count ?? 0;
+  const guestPending = pendingReviewRes.count ?? 0;
+
   return NextResponse.json({
     listings:      listingsRes.count  ?? 0,
     claims:        claimsRes.count    ?? 0,
@@ -58,9 +65,14 @@ export async function GET() {
     stories:       storiesRes.count   ?? 0,
     newClaims:     newClaimsRes.count ?? 0,
     overdue:       overdueRes.count   ?? 0,
-    pendingReview: pendingReviewRes.count ?? 0,
-    // Listings an admin manually flagged for a second look.
-    flagged: flaggedRes.count ?? 0,
+    // The badge must equal what /admin/review shows, and that page lists both
+    // quarantine-table submissions and listings flagged in place — a guest row
+    // stranded in `listings` by an older deploy is still awaiting review.
+    pendingReview: guestPending + flagged,
+    /** Quarantined listings only (pre-quarantine intake, or an admin take-down). */
+    flagged,
+    /** Submissions sitting in the guest_listings quarantine table. */
+    guestPending,
     // Estimated values
     totalValue:     totalVal,
     claimedValue:   claimedVal,

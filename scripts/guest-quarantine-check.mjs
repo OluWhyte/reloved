@@ -207,6 +207,41 @@ async function run() {
     JSON.stringify(firstPhotos.slice(0, 1)));
   check("review queue carries the guest code for admin coordination",
     /^\d{6}$/.test(rows[0]?.deliveryCode ?? ""), rows[0]?.deliveryCode);
+  check("every queue row says where it came from",
+    rows.every((r) => r.source === "guest"), rows.map((r) => r.source).join(","));
+
+  // ── 5b. A listing quarantined in place is in the queue too ───────────────
+  // A guest submission made against an older deployment lands in `listings`
+  // with needs_review = true. Reading only guest_listings left such a row
+  // invisible to every admin screen; the queue must show it, and approving it
+  // must clear the flag rather than creating a second listing.
+  const flagged = {
+    id: "cccccccc-0000-0000-0000-00000000000f",
+    donor_name: "Legacy Guest", donor_phone: "+2348111222333", donor_email: null,
+    title: "Quarantined sideboard", category: "Furniture", condition: "Good",
+    location: "Lagos", photos: [`http://localhost:${STUB_PORT}/storage/v1/object/public/listings/guest/legacy.jpg`],
+    delivery_code: "778899", estimated_value: 2500, value_currency: "NGN",
+    selection_method: "fcfs", status: "available", needs_review: true,
+    guest_listing_id: null, created_at: new Date().toISOString(),
+  };
+  stub.state.listings.push(flagged);
+
+  const withFlagged = await json(await adminGet("/api/admin/review"));
+  const flaggedRow = (withFlagged.listings ?? []).find((r) => r.id === flagged.id);
+  check("a quarantined listing appears in the review queue", Boolean(flaggedRow),
+    `${(withFlagged.listings ?? []).length} rows`);
+  check("it is labelled as a listing, with its contact details",
+    flaggedRow?.source === "listing" && flaggedRow?.donorPhone === "+2348111222333" && flaggedRow?.deliveryCode === "778899",
+    `${flaggedRow?.source} ${flaggedRow?.donorPhone}`);
+
+  const approveFlagged = await json(await patch({ id: flagged.id, action: "approve" }));
+  check("approving it clears needs_review instead of promoting",
+    approveFlagged.ok === true && flagged.needs_review === false,
+    `ok=${approveFlagged.ok} needs_review=${flagged.needs_review}`);
+  check("no second listing was created for it",
+    stub.state.listings.filter((l) => l.title === "Quarantined sideboard").length === 1);
+  // Drop the fixture again so the later assertions see the original queue.
+  stub.state.listings.splice(stub.state.listings.indexOf(flagged), 1);
 
   // ── 6. Approve: copy photos → promote → delete staged originals ──────────
   const g1 = rows[0];

@@ -14,6 +14,7 @@ Built with **Next.js 16 (App Router) + TypeScript + Tailwind CSS 4 + Supabase** 
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Project structure](#project-structure)
+- [SEO, link previews & GEO](#seo-link-previews--geo)
 - [API reference](#api-reference)
 - [Privacy: who can see what](#privacy-who-can-see-what)
 - [Guest listings](#guest-listings)
@@ -195,6 +196,44 @@ reloved/
 
 ---
 
+## SEO, link previews & GEO
+
+Everything a crawler or a chat client reads comes from one module, `src/lib/seo.ts`.
+
+| Surface | Source |
+| --- | --- |
+| Title, description, canonical, OG + Twitter card per page | `pageMetadata({ title, path })` |
+| Item pages | `listingMetadata()` + `src/app/(public)/items/[id]/opengraph-image.tsx` |
+| Site-wide share card (1200×630 PNG) | `src/app/og.png/route.tsx` |
+| Structured data | `organizationJsonLd()`, `websiteJsonLd()`, `listingJsonLd()`, `breadcrumbJsonLd()`, `faqJsonLd()` rendered through `<JsonLd>` |
+| `/sitemap.xml` | static pages + every live item — `src/app/sitemap.ts`, cached 1h |
+| `/robots.txt` | private paths blocked, AI crawlers named — `src/app/robots.ts` |
+| `/llms.txt` | prose summary for assistants — `src/app/llms.txt/route.ts` |
+| `www.reloved.ng` → `reloved.ng` | `redirects()` in `next.config.ts` |
+
+Where the marketplace operates (region, city, coordinates) is the `GEO` constant —
+it feeds the `geo.*` meta tags, `areaServed` in the structured data and `/llms.txt`.
+
+Rules that are easy to break:
+
+- **Canonicals are per page, never in the root layout.** Metadata set on a layout is
+  inherited by every route, so a canonical there marks the whole site as a duplicate of
+  the home page.
+- **Item pages read their listing on the server** (`getPublicListing`, `use cache`) and
+  hand it to the client component as `initialListing`. That is what puts the title,
+  description and location into the first response — preview bots never run JavaScript.
+- **The share card re-encodes the photo.** Uploads are WebP and the renderer behind
+  `ImageResponse` cannot decode WebP, so the card converts with `sharp` (already present
+  as a Next.js dependency) and only ever fetches from the Supabase public bucket.
+- **Nothing awaiting review is published anywhere.** Unapproved items are absent from
+  the item page, the share card, the sitemap and `/llms.txt` — the same rule the API and
+  the row-level security policies enforce.
+- **A missing item answers `noindex`.** With Cache Components the status stays `200`
+  once streaming has started (documented Next.js behaviour), so `noindex` is what keeps
+  dead item URLs out of search results.
+
+---
+
 ## API reference
 
 All routes return JSON. Errors return `{ "error": string }` with an appropriate 4xx/5xx status. There are no bearer tokens — the Supabase session lives in an HttpOnly cookie, so browser calls are authenticated automatically and `curl` calls need `-c/-b cookies.txt` (see `POST /api/auth/signin`).
@@ -283,12 +322,13 @@ Every route below runs through `requireAdmin()` (`profiles.role = 'admin'`): `40
 | GET | `/api/admin/claims?status=` | All claims, joined with listing and donor details |
 | PATCH | `/api/admin/claims/:id` | `{ arrangedDate?, adminNotes?, releaseBack?, markDelivered? }` — `markDelivered` only on an open handover (`locked`/`paid`/`pickup_confirmed`/`in_transit`) and **awards the donor's point exactly like a recipient confirm**; `releaseBack` is refused (`409`) once delivered |
 | POST | `/api/admin/dispatch/:claimId` | Dispatch -> claim and listing `in_transit` — **never awards points** |
-| GET | `/api/admin/review` | Guest submissions with `review_status = "pending"`, from the service-role-only `guest_listings` table (includes the guest phone and provenance code) |
-| PATCH | `/api/admin/review` | `{ id, action: "approve" \| "remove" }` — `promote_guest_listing()` creates the public listing (idempotent), `reject_guest_listing()` keeps an audit row and deletes the photos |
-| GET | `/api/admin/listings` | Every listing, admin view; guest contact details and the provenance code are read through `guest_listing_id`. `?code=482913` resolves a quoted guest code |
+| GET | `/api/admin/review` | **Everything that is waiting**, from both places it can live: guest submissions (`guest_listings.review_status = "pending"`) and listings already in `listings` with `needs_review = true` (pre-quarantine guest intake, plus anything an admin takes down). Each row carries its `source` (`guest` or `listing`), the donor phone, provenance code, every photo and `photoCount` — the submitted total, so a photo that could not be signed is visible rather than silently missing. Guest photos are one-hour signed URLs; a flagged listing's photos are already public |
+| PATCH | `/api/admin/review` | `{ id, action: "approve" \| "remove" }` — for a guest submission `promote_guest_listing()` creates the public listing and stamps `reviewed_by`/`reviewed_at` (idempotent), `reject_guest_listing()` keeps an audit row and deletes the photos; for a flagged listing `approve` only clears `needs_review` (that row *is* the listing, so no duplicate can appear) and `remove` deletes it, answering `409` when the database refuses because the item is part of a closed handover |
+| GET | `/api/admin/listings` | Every listing, admin view; guest contact details and the provenance code are read through `guest_listing_id`. `?code=482913` resolves a quoted guest code to its submission: `submissions[]` (status, `reviewedByName`, `reviewedAt`) plus `pendingSubmissions[]` for anything not reviewed yet, so "who approved this?" has an answer |
+| PATCH | `/api/admin/listings` | `{ id, action: "quarantine" \| "restore" }` — the take-down switch. `needs_review = true` hides a live listing from every public read at once and returns it to the review queue; `restore` clears it. Reversible, deletes nothing (a delivered handover is delete-protected in the database), and nothing in the app can publish a listing any other way |
 | GET | `/api/admin/users` | Profiles with karma and claim counts |
 | GET | `/api/admin/audit` | Deleted accounts from the service-role-only `account_deletions` table, with the listings/claims/stories that were kept (`?limit=` up to 200) |
-| GET | `/api/admin/stats` | Queue counters and the value of available inventory |
+| GET | `/api/admin/stats` | Queue counters and the value of available inventory. `pendingReview` is guest submissions **plus** listings flagged in place, so the dashboard badge always equals what `/admin/review` lists (`flagged` and `guestPending` break the number down) |
 
 ---
 
@@ -362,7 +402,7 @@ A guest has no session, so their row cannot be inserted under RLS — `with chec
 
 - `guest_listings` is RLS-enabled with **no policies**, and revoked from `anon` and `authenticated`, so the only role that can read a submission is `service_role` — i.e. the API. The revoke matters more than the missing policy: Supabase grants `ALL` on new public tables to `anon`/`authenticated` by default, and privileges are additive, so a policy added by mistake later still cannot re-open the table. The migration also revokes `execute` on the promote/reject functions from `PUBLIC`, `anon` and `authenticated` — Postgres grants function execute to `PUBLIC` by default, which would have let an anonymous caller RPC their own approval.
 - `POST /api/listings` writes guests here and nowhere else. The donor's phone, email and 6-digit code never reach `listings`: `promote_guest_listing()` copies the public fields only. That also closes the `authenticated` column gap for guest PII, because a signed-in user holding the anon key can no longer read a guest's phone out of `listings` — it is not there.
-- Approving on `/admin/review` calls `promote_guest_listing(id, admin_id)`: one transaction that inserts the listing (`donor_id = null`, `guest_listing_id = <submission>`, `status = 'available'`, `needs_review = false`) and marks the submission `promoted`. It is idempotent, so a double-click returns the same listing instead of a duplicate. Rejecting calls `reject_guest_listing()`, which keeps the row as an audit record and deletes its photos.
+- Approving on `/admin/review` calls `promote_guest_listing(id, admin_id)`: one transaction that inserts the listing (`donor_id = null`, `guest_listing_id = <submission>`, `status = 'available'`, `needs_review = false`) and marks the submission `promoted`, stamping `reviewed_by` and `reviewed_at`. Nothing else in the codebase calls it: there is no cron, no trigger and no guest-reachable RPC (the execute grant is revoked from `anon` and `authenticated`), so a guest submission can only go live because a named admin clicked approve — and the row records which one. It is idempotent, so a double-click returns the same listing instead of a duplicate. Rejecting calls `reject_guest_listing()`, which keeps the row as an audit record, stamps the same two columns and deletes its photos.
 - **The code is the traceability key.** The guest is shown `guest_listings.delivery_code` once ("quote this if you ever need to change or remove it") and the review screen shows it to the admin. `GET /api/admin/listings?code=482913` resolves a quoted code to that submission and the listing promoted from it, and a claim traces back with `claims.listing_id → listings.guest_listing_id → guest_listings`. For a guest listing the code is provenance, not authorisation: the recipient never sees it, and `confirm_receipt` only compares codes on listings that have a `donor_id`. The guest can also check it themselves later — `GET /api/guest/submission?code=482913` answers with the outcome (`pending`, `live` or `rejected`) and the live listing id, and nothing about who donated.
 - A promoted guest listing has no `delivery_code`, so `listings.delivery_code` is nullable from this migration on. Signed-in donors still always get one.
 - If the migration has not been applied, `POST /api/listings` answers `503` and logs which file to apply — it never falls back to writing guests into `listings`.
@@ -393,7 +433,7 @@ No account, no dashboard, no email — so the listing is the whole relationship:
 1. `POST /api/listings/upload` puts up to 5 photos in the private `guest-uploads` bucket under `guest/` (per-IP throttle, type/size caps) and returns staged refs, not URLs — an unapproved guest photo has no public address at all.
 2. `POST /api/listings` requires `donorPhone` and a Turnstile token. The token is verified **here**, not in a separate pre-flight call: Turnstile tokens are single-use, and burning one in a verification-only endpoint left the real write unverifiable.
 3. The row is written through the service-role client (guests have no session) into `guest_listings`, the service-role-only quarantine table, and is therefore double-gated: per-IP fixed-window throttle (3 guest listings/hour, 10 uploads/hour) plus the fail-closed Turnstile check.
-4. Nothing is public yet — not the row and not the photos. An admin approves the submission on `/admin/review`: the photos are copied into the public `listings` bucket, then `promote_guest_listing()` creates the listing with the **public fields only**; the guest's contact details and code stay behind in `guest_listings`.
+4. Nothing is public yet — not the row and not the photos. An admin approves the submission on `/admin/review`: the photos are copied into the public `listings` bucket, then `promote_guest_listing()` creates the listing with the **public fields only**; the guest's contact details and code stay behind in `guest_listings`. The review card shows **every** uploaded photo at once (a 2/3-up grid, `object-contain` so nothing is cropped and no damage hides at an edge) and any of them opens full screen — the original file, `unoptimized`, with arrow/Escape keys, a thumbnail strip and an "Open original" link, which is the only place an admin can judge a scratch or a serial number properly.
 5. Guests are locked to first-come-first-served selection — there is no donor dashboard from which to pick an applicant.
 6. Claims on a guest listing are coordinated by an admin: the ops queue reads the guest's phone number from the submission (the listing itself has none), the admin calls the donor, arranges the handover and dispatches. The handover code is not lost with the donor account — it is the guest's submission code, kept in `guest_listings`, shown to the admin on the claim in `/admin/claims`, and read out to the recipient so they can close the handover themselves (or the admin closes it). So the code gate applies here too; guest listings are not an exemption.
 7. **No donor account means no point to award.** Points live on `profiles`, so a guest listing that gets delivered simply has nobody to credit. That is why the point-awarding step is skipped for `donor_id = null`.
@@ -449,6 +489,8 @@ Every handover state has an admin override, because the two parties are a donor 
 | Recipient goes quiet | Item handed over, claim still open | Phone the donor, then **Mark delivered** | `claims.status = delivered`, `delivered_at`, +1 point |
 | Claim was a mistake | Wrong person locked the item | **Release back to available** | `claims.released_at`, listing back to `available` |
 | Nobody can close it | Both parties gone, or no code on file | Mark delivered or release it — the admin is the last resort, never the default | as above |
+
+A listing that should not be live can be taken down from `/admin/listings` (`PATCH /api/admin/listings { action: 'quarantine' }`): `needs_review = true` hides it from every public read in one statement and puts it back in the review queue, where it can be restored or deleted. That is the counterweight to approving a guest submission — before it, the console could publish an item and had no way at all to unpublish one, because `listings` deletes are deliberately refused once the item has been handed over.
 
 The handover code is the audit key in both directions. A recipient proves receipt by typing the code the donor showed them; a guest who comes back weeks later ("I donated that table") proves it with the code from their success screen — `/admin/listings?code=` resolves it to `listings.guest_listing_id → guest_listings` (contact details, who reviewed it, when). One code, used to close a handover and to trace a listing back to a person, is why the code has to exist for every listing rather than being skipped where it is inconvenient.
 

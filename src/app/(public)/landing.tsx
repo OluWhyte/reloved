@@ -77,7 +77,7 @@ export default function Landing() {
             <button
               key={c}
               onClick={() => setCat(c)}
-              className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-left transition-colors ${
+              className={`flex items-center justify-between rounded-none px-3 py-2 text-sm font-medium text-left transition-colors ${
                 cat === c
                   ? "bg-stone-900 text-white"
                   : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
@@ -107,7 +107,7 @@ export default function Landing() {
             <select
               value={cat}
               onChange={(e) => setCat(e.target.value)}
-              className="shrink-0 rounded-lg border border-stone-300 bg-white px-2 py-2 text-sm text-stone-700 focus:border-stone-900 focus:outline-none"
+              className="shrink-0 rounded-none border border-stone-300 bg-white px-2 py-2 text-sm text-stone-700 focus:border-stone-900 focus:outline-none"
             >
               {ALL_CATS.map((c) => (
                 <option key={c} value={c}>{c}</option>

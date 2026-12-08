@@ -59,7 +59,7 @@ function DashboardContent() {
               <Card className={`p-5 text-center ${stats.pendingReview > 0 ? "border-blue-300 bg-blue-50" : ""}`}>
                 <div className="text-3xl font-black text-stone-900">{stats.pendingReview}</div>
                 <div className="mt-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Review queue</div>
-                <div className="mt-0.5 text-xs text-stone-400">Guest listings</div>
+                <div className="mt-0.5 text-xs text-stone-400">Guest &amp; flagged items</div>
               </Card>
             </div>
           )}

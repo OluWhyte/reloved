@@ -3,7 +3,12 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/admin-auth";
 
 const UpdateSchema = z.object({
-  arrangedDate: z.string().optional(),
+  /**
+   * `null` clears the arranged date — the claims screen sends exactly that when
+   * the admin empties the date input, so it has to be a valid payload. An
+   * absent key means "leave it alone".
+   */
+  arrangedDate: z.union([z.string(), z.null()]).optional(),
   adminNotes: z.string().optional(),
   releaseBack: z.boolean().optional(),
   markDelivered: z.boolean().optional(),

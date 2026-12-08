@@ -66,19 +66,27 @@ function ClaimsContent() {
   const saveEdit = async (claimId: string) => {
     setSaving(true);
     try {
-      await fetch(`/api/admin/claims/${claimId}`, {
+      const res = await fetch(`/api/admin/claims/${claimId}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          // Empty input = "no date": the API accepts null and stores NULL.
           arrangedDate: editDate || null,
           adminNotes: editNotes,
         }),
       });
+      // Silently closing the editor on a rejected save leaves the admin
+      // believing a date was stored when nothing was written.
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({ error: "Could not save these details" }));
+        alert(error);
+        return;
+      }
       setEditingId(null);
       reload();
     } catch {
-      // ignore
+      alert("Network error — nothing was saved. Try again.");
     } finally {
       setSaving(false);
     }
@@ -131,8 +139,11 @@ function ClaimsContent() {
   // Group claims by status category
   const today = new Date().toISOString().split("T")[0];
   const newClaims = claims.filter((c) => c.status === "locked" && !c.arrangedDate);
+  // A handover that already happened is not "arranged" and cannot be overdue,
+  // whatever date was once booked for it.
+  const isClosed = (status: string) => ["delivered", "story_shared"].includes(status);
   const arrangedClaims = claims.filter(
-    (c) => c.arrangedDate && (!c.arrangedDate || c.arrangedDate >= today) && !["delivered", "in_transit"].includes(c.status)
+    (c) => c.arrangedDate && c.arrangedDate >= today && !["delivered", "in_transit"].includes(c.status)
   );
   const overdueClaims = claims.filter(
     (c) => c.arrangedDate && c.arrangedDate < today && !["delivered", "in_transit"].includes(c.status)
@@ -202,7 +213,7 @@ function ClaimsContent() {
         {filtered.map((claim) => {
           const isExpanded = expandedId === claim.id;
           const isEditing = editingId === claim.id;
-          const isOverdue = claim.arrangedDate && claim.arrangedDate < today;
+          const isOverdue = !!claim.arrangedDate && claim.arrangedDate < today && !isClosed(claim.status);
           const isDelivered = claim.status === "delivered";
           const hasStory = !!claim.storyId;
 

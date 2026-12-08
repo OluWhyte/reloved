@@ -238,7 +238,24 @@ export function startStub(port) {
         state.listings.push(created);
         return sendRows(req, res, [created]);
       }
-      return sendRows(req, res, state.listings);
+      // PATCH — the take-down switch (/api/admin/listings) and approving a
+      // quarantined listing (/api/admin/review) both write `needs_review`.
+      if (req.method === "PATCH") {
+        const id = (url.searchParams.get("id") ?? "").replace(/^eq\./, "");
+        const idRows = state.listings.filter((l) => l.id === id);
+        for (const row of idRows) Object.assign(row, Array.isArray(body) ? body[0] : body);
+        return sendRows(req, res, idRows);
+      }
+      // Filter like PostgREST does: `needs_review` is how every caller separates
+      // quarantined rows from live ones, so a stub that ignored it would report
+      // listings in the review queue that are already published.
+      let rows = state.listings;
+      const needsReview = url.searchParams.get("needs_review");
+      const id = url.searchParams.get("id");
+      if (needsReview === "eq.true") rows = rows.filter((l) => l.needs_review === true);
+      if (needsReview === "eq.false") rows = rows.filter((l) => l.needs_review !== true);
+      if (id?.startsWith("eq.")) rows = rows.filter((l) => l.id === id.slice(3));
+      return sendRows(req, res, rows);
     }
 
     return send(res, 200, []);

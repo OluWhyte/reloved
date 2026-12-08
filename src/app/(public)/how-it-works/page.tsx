@@ -1,22 +1,56 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND_NAME } from "@/lib/brand";
+import { faqJsonLd, pageMetadata } from "@/lib/seo";
+import JsonLd from "@/components/JsonLd";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "How It Works",
+  path: "/how-it-works",
   description:
-    "Learn how to list a pre-loved item, claim for free, and earn Reloved Points on Reloved.",
-  openGraph: {
-    title: "How It Works",
-    description:
-      "Learn how to list a pre-loved item, claim for free, and earn Reloved Points on Reloved.",
+    "Learn how to list a pre-loved item, claim for free, and earn Reloved Points on Reloved — Nigeria's free marketplace for giving things away.",
+  keywords: ["how to donate items Nigeria", "how to claim free items", "Reloved Points"],
+});
+
+/**
+ * The FAQ is rendered *and* marked up, from one source.
+ *
+ * Google requires FAQ structured data to match visible text, so generating the
+ * markup from the same array the page renders keeps the two honest — and gives
+ * answer engines a clean question/answer pair to quote.
+ */
+const FAQS = [
+  {
+    question: "Is Reloved really free?",
+    answer:
+      "Yes. Donors pay nothing to list and recipients pay nothing for the item itself. Self-pickup is free; paid courier delivery is an optional extra the recipient pays for directly, and it is not available yet.",
   },
-  twitter: {
-    title: "How It Works",
-    description:
-      "Learn how to list a pre-loved item, claim for free, and earn Reloved Points on Reloved.",
+  {
+    question: "Do I need an account to give an item away?",
+    answer:
+      "No. Guest donors can list an item with their name and contact details on the form. You only need an account to track claims in a dashboard, or to choose the recipient yourself instead of letting the first person claim it.",
   },
-};
+  {
+    question: "Do I need an account to claim an item?",
+    answer:
+      "Yes — a free account, so the admin team knows who to coordinate the handover with and can show you the status of your claim.",
+  },
+  {
+    question: "What happens after I claim an item?",
+    answer:
+      "On first-to-claim listings the item locks for you the moment you apply. On listings where the donor picks, they review everyone who applied and choose one person. An admin then contacts both sides to agree a handover date, which appears in your dashboard.",
+  },
+  {
+    question: "What if a recipient does not follow through?",
+    answer:
+      "If a claim is not completed by the agreed date, admin can release the item back to the pool so another applicant gets a chance.",
+  },
+  {
+    question: "Where does Reloved operate?",
+    answer:
+      "Reloved serves donors and recipients in Nigeria, primarily Lagos. Anywhere the two sides can agree a handover works — the admin team helps arrange the date and place.",
+  },
+];
 
 function Step({ number, title, children }: {
   number: string;
@@ -57,6 +91,7 @@ function Rule({ children }: { children: React.ReactNode }) {
 export default function HowItWorksPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-14 py-10 sm:py-16">
+      <JsonLd data={faqJsonLd(FAQS)} />
 
       {/* Hero */}
       <div className="space-y-3">
@@ -151,6 +186,18 @@ export default function HowItWorksPage() {
           <Rule>If you can&apos;t follow through on a claim, cancel early so others get a chance.</Rule>
           <Rule>Admin may release a locked item back if a recipient misses the agreed date without notice.</Rule>
           <Rule>Be kind. This community runs on trust.</Rule>
+        </div>
+      </Section>
+
+      {/* Questions */}
+      <Section title="Questions people ask">
+        <div className="space-y-5">
+          {FAQS.map((faq) => (
+            <div key={faq.question} className="space-y-1.5">
+              <h3 className="font-bold text-stone-900">{faq.question}</h3>
+              <p className="text-sm leading-relaxed text-stone-600">{faq.answer}</p>
+            </div>
+          ))}
         </div>
       </Section>
 
