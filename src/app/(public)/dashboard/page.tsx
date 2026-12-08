@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-api";
 import { api, firstName } from "@/lib/api";
 import type { Claim, Listing } from "@/lib/types";
@@ -64,7 +65,8 @@ function TabbedActivity({ myListings, listingClaims, myClaims, onPick, onPickup,
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
+  const router = useRouter();
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [myClaims, setMyClaims] = useState<Claim[]>([]);
   const [listingClaims, setListingClaims] = useState<Claim[]>([]);
@@ -102,11 +104,13 @@ export default function DashboardPage() {
 
   const { confirmPickup, confirmReceipt } = useDashboardActions(reload);
 
-  if (!user) return (
-    <div className="py-16 text-center text-stone-400">
-      Sign in first.{" "}
-      <a href="/signin" className="font-semibold text-stone-900 underline">Sign in</a>
-    </div>
+  // Redirect unauthenticated users to sign in
+  useEffect(() => {
+    if (ready && !user) router.replace("/signin?redirect=/dashboard");
+  }, [ready, user, router]);
+
+  if (!ready || !user) return (
+    <div className="py-16 text-center text-stone-400">Loading…</div>
   );
 
   const claimListings = myListings.filter((l) =>

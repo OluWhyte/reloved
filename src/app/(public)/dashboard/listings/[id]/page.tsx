@@ -1,12 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-api";
 import { api } from "@/lib/api";
 import type { Claim, Listing } from "@/lib/types";
-import { Card, Badge, Button, PageHeader } from "@/components/ui";
+import { Card, Button, PageHeader } from "@/components/ui";
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-NG", {
@@ -57,13 +57,28 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default function DonorListingPage() {
+  return (
+    <Suspense fallback={<div className="py-16 text-center text-stone-400">Loading…</div>}>
+      <DonorListingContent />
+    </Suspense>
+  );
+}
+
+function DonorListingContent() {
   const { id } = useParams<{ id: string }>();
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
   const router = useRouter();
   const [listing, setListing] = useState<Listing | null>(null);
   const [claims, setClaims] = useState<Claim[]>([]);
   const [loading, setLoading] = useState(true);
   const [picking, setPicking] = useState<string | null>(null);
+
+  // Redirect to sign in if not authenticated
+  useEffect(() => {
+    if (ready && !user) {
+      router.replace(`/signin?redirect=/dashboard/listings/${id}`);
+    }
+  }, [ready, user, router, id]);
 
   const reload = useCallback(async () => {
     if (!user) return;
@@ -109,12 +124,7 @@ export default function DonorListingPage() {
 
       {/* ── Listing header ─────────────────────────────────────── */}
       <div className="space-y-1">
-        <div className="flex items-start justify-between gap-3">
-          <PageHeader title={listing.title} />
-          <Badge variant={listing.status === "available" ? "default" : "dark"}>
-            {listing.status.replace(/_/g, " ")}
-          </Badge>
-        </div>
+        <PageHeader title={listing.title} />
         <p className="text-sm text-stone-500">{listing.location} · {listing.category} · {listing.condition}</p>
         <p className="text-xs text-stone-400 font-mono">Code: {listing.deliveryCode}</p>
       </div>

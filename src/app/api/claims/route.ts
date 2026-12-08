@@ -149,6 +149,7 @@ function mapClaim(r: Record<string, unknown>) {
     isChosen: r.is_chosen,
     arrangedDate: r.arranged_date ?? null,
     adminNotes: r.admin_notes ?? "",
+    releasedAt: r.released_at ?? null,
     createdAt: r.created_at,
   };
 }

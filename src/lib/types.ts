@@ -56,6 +56,7 @@ export interface Claim {
   isChosen: boolean;
   arrangedDate: string | null;
   adminNotes: string;
+  releasedAt: string | null;
   createdAt: string;
 }
 
